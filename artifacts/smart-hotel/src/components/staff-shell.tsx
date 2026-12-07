@@ -32,6 +32,8 @@ const NAV = [
 ];
 
 let audioCtx: AudioContext | null = null;
+let soundOwner: number | undefined;
+let soundPreference = false;
 function chime() {
   if (!audioCtx) return;
   const now = audioCtx.currentTime;
@@ -56,7 +58,13 @@ export function StaffShell({ children, adminOnly }: { children: ReactNode; admin
   const qc = useQueryClient();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
-  const [sound, setSound] = useState(false);
+  const [sound, setSound] = useState(soundOwner === user?.id && soundPreference);
+  useEffect(() => {
+    if (!ctx.data?.settings.soundEnabled || soundOwner !== user?.id) {
+      setSound(false); soundPreference = false;
+    }
+    soundOwner = user?.id;
+  }, [ctx.data?.settings.soundEnabled, user?.id]);
 
   const notif = useListHotelNotifications({
     query: { enabled: !!user, refetchInterval: 5000, queryKey: getListHotelNotificationsQueryKey() },
@@ -85,10 +93,12 @@ export function StaffShell({ children, adminOnly }: { children: ReactNode; admin
         await audioCtx.resume();
         chime();
         setSound(true);
+        soundPreference = true;
+        soundOwner = user?.id;
       } catch {
         toast({ title: "알림음을 켤 수 없습니다", description: "브라우저가 소리 재생을 허용하지 않습니다.", variant: "destructive" });
       }
-    } else setSound(false);
+    } else { setSound(false); soundPreference = false; }
   };
 
   const markRead = async () => {
@@ -101,9 +111,12 @@ export function StaffShell({ children, adminOnly }: { children: ReactNode; admin
   };
 
   const doLogout = async () => {
-    try { await logout.mutateAsync(); } catch { /* session may already be gone */ }
-    qc.clear();
-    navigate("/front/login");
+    try {
+      await logout.mutateAsync();
+      soundPreference = false; setSound(false);
+      qc.clear();
+      navigate("/front/login");
+    } catch (e) { toast({ title: "로그아웃 실패", description: errMsg(e), variant: "destructive" }); }
   };
 
   if (ctx.isLoading) {

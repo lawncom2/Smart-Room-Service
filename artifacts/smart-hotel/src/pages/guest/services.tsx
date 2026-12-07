@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { useListServices, getListServicesQueryKey, useSubmitHotelOrder, getListHotelOrdersQueryKey, type GuestStay, type HotelSettings } from "@workspace/api-client-react";
@@ -10,8 +10,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { GuestShell, useCart } from "@/components/guest-shell";
 import { ErrorState } from "@/components/hotel-ui";
-import { useTitle, won, dt, errMsg, newKey } from "@/lib/hotel";
+import { useTitle, won, dt, errMsg, submissionKey, finishSubmission } from "@/lib/hotel";
 import { cn } from "@/lib/utils";
+import { matchesTextSearch } from "@/lib/search";
 
 type Tab = "extension" | "FOOD" | "AMENITY";
 
@@ -32,19 +33,19 @@ function Inner({ g, s }: { g: GuestStay; s: HotelSettings }) {
           <button key={k} onClick={() => setTab(k)} className={cn("h-12 rounded-xl text-[15px] font-semibold", tab === k ? "bg-[#142B45] text-[#F8F6F0]" : "text-muted-foreground")} data-testid={`tab-guest-${k}`}>{l}</button>
         ))}
       </div>
-      {tab === "extension" ? <Extension g={g} s={s} /> : <Catalog type={tab} />}
+      {tab === "extension" ? <Extension g={g} s={s} /> : <Catalog key={tab} type={tab} />}
     </div>
   );
 }
 
 function Catalog({ type }: { type: "FOOD" | "AMENITY" }) {
-  const services = useListServices({ query: { queryKey: getListServicesQueryKey() } });
+  const services = useListServices({ query: { queryKey: getListServicesQueryKey(), refetchInterval: 5000 } });
   const cart = useCart();
   const [cat, setCat] = useState("전체");
   const [q, setQ] = useState("");
   const list = useMemo(() => (services.data ?? []).filter((x) => x.isActive && x.serviceType === type), [services.data, type]);
   const cats = ["전체", ...new Set(list.map((x) => x.category))];
-  const shown = list.filter((x) => (cat === "전체" || x.category === cat) && (!q || x.name.includes(q) || x.description.includes(q)));
+  const shown = list.filter((x) => (cat === "전체" || x.category === cat) && matchesTextSearch(q, [x.name, x.description]));
 
   return (
     <div className="rise px-4 pt-4">
@@ -94,6 +95,8 @@ function Extension({ g, s }: { g: GuestStay; s: HotelSettings }) {
   const [hours, setHours] = useState(1);
   const [memo, setMemo] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const sending = useRef(false);
+  useEffect(() => { setHours(h => Math.min(h, s.maxExtensionHours)); }, [s.maxExtensionHours]);
   const submit = useSubmitHotelOrder();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -102,13 +105,18 @@ function Extension({ g, s }: { g: GuestStay; s: HotelSettings }) {
   const options = [1, 2, 3].filter((h) => h <= s.maxExtensionHours);
 
   const go = async () => {
+    if (sending.current) return;
+    sending.current = true;
     setErr(null);
     try {
-      const r = await submit.mutateAsync({ data: { orderType: isDay ? "DAY_EXTENSION" : "NIGHT_EXTENSION", hours, memo: memo.trim() || undefined, idempotencyKey: newKey() } });
+      const payload = { orderType: isDay ? "DAY_EXTENSION" as const : "NIGHT_EXTENSION" as const, hours, memo: memo.trim() || undefined };
+      const scope = `extension:${g.id}:${g.checkoutAt}`;
+      const r = await submit.mutateAsync({ data: { ...payload, idempotencyKey: submissionKey(scope, payload) } });
+      finishSubmission(scope);
       toast({ title: "연장 신청 접수", description: r.message });
       await qc.invalidateQueries({ queryKey: getListHotelOrdersQueryKey() });
       navigate("/guest/orders");
-    } catch (e) { setErr(errMsg(e)); }
+    } catch (e) { setErr(errMsg(e)); } finally { sending.current = false; }
   };
 
   return (

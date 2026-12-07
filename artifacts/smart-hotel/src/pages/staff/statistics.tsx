@@ -23,7 +23,7 @@ function Body() {
   const csv = () => {
     if (!d) return;
     const rows: (string | number)[][] = [["구분", "항목", "금액(원, 교육용)", "건수"]];
-    rows.push(["요약", "금일 주문 금액", d.todayAmount, ""], ["요약", "주간 주문 금액", d.weekAmount, ""], ["요약", "월간 주문 금액", d.monthAmount, ""], ["요약", "실제 매출", d.actualRevenue, ""], ["요약", "승인율(%)", d.approvalRate, ""], ["요약", "평균 처리시간(분)", d.averageMinutes, ""]);
+    rows.push(["요약", "금일 주문 금액", d.todayAmount, ""], ["요약", "주간 주문 금액", d.weekAmount, ""], ["요약", "월간 주문 금액", d.monthAmount, ""], ["요약", "실제 매출", d.actualRevenue, ""], ["요약", "승인율(%)", d.approvalRate, ""], ["요약", "평균 처리시간(분)", d.averageMinutes, ""], ["취소·환불", "누적 취소 신청", d.cancelledAmount, d.cancelledCount], ["취소·환불", "누적 모의 환불", d.refundedAmount, d.refundedCount]);
     const add = (name: string, arr: MetricPoint[], map?: Record<string, string>) => arr.forEach((p) => rows.push([name, map?.[p.label] ?? p.label, p.amount, p.count]));
     add("일별", d.daily); add("유형별", d.byType, ORDER_TYPE); add("객실별", d.byRoom); add("결제수단별", d.byMethod, METHOD); add("인기 서비스", d.popular); add("시간대별", d.hourly);
     downloadCsv(`smart-hotel-statistics-${new Date().toISOString().slice(0, 10)}.csv`, rows);
@@ -53,6 +53,13 @@ function Body() {
             ))}
           </div>
           <div className="mt-5 grid gap-4 lg:grid-cols-2">
+            <Panel title="취소·환불 별도 집계 (누적)">
+              <div className="space-y-3 text-sm" data-testid="statistics-adjustments">
+                <div className="flex justify-between"><span>취소 신청 (거절·만료 포함)</span><b>{d.cancelledCount}건 · {won(d.cancelledAmount)}</b></div>
+                <div className="flex justify-between"><span>모의 환불 완료</span><b>{d.refundedCount}건 · {won(d.refundedAmount)}</b></div>
+                <p className="text-xs text-muted-foreground">취소·환불 건은 결제 확인 금액에서 제외됩니다. 취소 신청 금액은 실제 환불액이 아닙니다. 실제 금전 거래는 발생하지 않습니다.</p>
+              </div>
+            </Panel>
             <Panel title="일별 주문 금액">
               <div className="h-64"><ResponsiveContainer><LineChart data={d.daily}><CartesianGrid stroke="#eee7d9" vertical={false} /><XAxis dataKey="label" tick={axis} /><YAxis tick={axis} tickFormatter={fmtWon} width={44} /><Tooltip {...tip} formatter={(v: number) => won(v)} /><Line type="monotone" dataKey="amount" name="금액" stroke="#142B45" strokeWidth={2.5} dot={{ r: 3, fill: "#C9A66B" }} /></LineChart></ResponsiveContainer></div>
             </Panel>

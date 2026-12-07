@@ -440,7 +440,7 @@ components:
         count: { type: integer }
     Dashboard:
       type: object
-      required: [totalRooms, occupiedRooms, newOrders, pendingApproval, pendingPayment, processing, completed, todayAmount, weekAmount, monthAmount, actualRevenue, approvalRate, averageMinutes, daily, byType, byRoom, byMethod, popular, hourly]
+      required: [totalRooms, occupiedRooms, newOrders, pendingApproval, pendingPayment, processing, completed, todayAmount, weekAmount, monthAmount, actualRevenue, approvalRate, averageMinutes, daily, byType, byRoom, byMethod, popular, hourly, cancelledCount, cancelledAmount, refundedCount, refundedAmount]
       properties:
         totalRooms: { type: integer }
         occupiedRooms: { type: integer }
@@ -455,6 +455,10 @@ components:
         actualRevenue: { type: integer }
         approvalRate: { type: number }
         averageMinutes: { type: number }
+        cancelledCount: { type: integer }
+        cancelledAmount: { type: integer }
+        refundedCount: { type: integer }
+        refundedAmount: { type: integer }
         daily: { type: array, items: { $ref: "#/components/schemas/MetricPoint" } }
         byType: { type: array, items: { $ref: "#/components/schemas/MetricPoint" } }
         byRoom: { type: array, items: { $ref: "#/components/schemas/MetricPoint" } }

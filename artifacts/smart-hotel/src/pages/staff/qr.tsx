@@ -14,6 +14,7 @@ function useQr(url: string) {
   const [src, setSrc] = useState<string>("");
   useEffect(() => {
     let live = true;
+    setSrc("");
     QRCode.toDataURL(url, { width: 640, margin: 2, color: { dark: "#142B45", light: "#FFFFFFFF" }, errorCorrectionLevel: "M" }).then((d) => { if (live) setSrc(d); });
     return () => { live = false; };
   }, [url]);
@@ -38,8 +39,8 @@ function Card({ r, hotel, onRotate, printOne }: { r: Room; hotel: string; onRota
         <div className="mb-2 flex items-center justify-between text-xs"><Pill code={r.status} label={ROOM_STATUS[r.status]} /><span className={r.isActive ? "text-[#15803D]" : "text-[#b91c1c]"}>QR {r.isActive ? "사용 가능" : "객실 비활성"} · {r.stay ? "이용 세션 있음" : "세션 없음"}</span></div>
         <div className="truncate rounded bg-muted px-2 py-1 font-mono text-[10px] text-muted-foreground">{url}</div>
         <div className="mt-2 grid grid-cols-4 gap-1.5">
-          <a href={src || undefined} download={`room-${r.number}-qr.png`} className="flex h-10 items-center justify-center rounded-md border text-xs font-medium hover:bg-muted" data-testid={`button-download-qr-${r.id}`}><Download className="h-4 w-4" /></a>
-          <Button variant="outline" className="h-10" onClick={() => { void navigator.clipboard.writeText(url).then(() => toast({ title: "주소 복사됨", description: url })); }} data-testid={`button-copy-url-${r.id}`} aria-label="주소 복사"><Copy className="h-4 w-4" /></Button>
+          <a href={src || undefined} download={`room-${r.number}-qr.png`} aria-label={`${r.number}호 QR PNG 저장`} className="flex h-10 items-center justify-center rounded-md border text-xs font-medium hover:bg-muted" data-testid={`button-download-qr-${r.id}`}><Download className="h-4 w-4" /></a>
+          <Button variant="outline" className="h-10" onClick={async () => { try { await navigator.clipboard.writeText(url); toast({ title: "주소 복사됨", description: url }); } catch { toast({ title: "주소를 복사하지 못했습니다", description: "브라우저의 클립보드 권한을 확인하거나 표시된 주소를 직접 복사해 주세요.", variant: "destructive" }); } }} data-testid={`button-copy-url-${r.id}`} aria-label="주소 복사"><Copy className="h-4 w-4" /></Button>
           <Button variant="outline" className="h-10" onClick={() => printOne(r.id)} data-testid={`button-print-${r.id}`} aria-label="안내문 인쇄"><Printer className="h-4 w-4" /></Button>
           <Button variant="outline" className="h-10" onClick={() => onRotate(r)} data-testid={`button-rotate-${r.id}`} aria-label="토큰 재발급"><RotateCcw className="h-4 w-4" /></Button>
         </div>

@@ -24,6 +24,7 @@ import GuestOrders from '@/pages/guest/orders';
 import GuestPayment from '@/pages/guest/payment';
 import GuestPaymentResult from '@/pages/guest/result';
 import GuestGuide from '@/pages/guest/guide';
+import { BrandTheme } from '@/components/brand-theme';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true } },
@@ -66,6 +67,7 @@ function RoutedErrorBoundary({ children }: { children: ReactNode }) {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <BrandTheme />
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
           <Router />

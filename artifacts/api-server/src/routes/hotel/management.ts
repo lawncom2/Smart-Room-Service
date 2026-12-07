@@ -40,6 +40,15 @@ router.post("/rooms",async(req,res):Promise<void>=>{
         ensure(input.isActive!==false||!stay,"이용 중인 객실은 먼저 퇴실 처리해 주세요.");
         if(input.status&&stay) ensure(["OCCUPIED","CHECKOUT_SOON"].includes(input.status),"이용 중인 객실의 상태를 변경하려면 먼저 퇴실 처리해 주세요.");
         if(input.status&&!stay) ensure(!["OCCUPIED","CHECKOUT_SOON"].includes(input.status),"체크인으로 이용 중 상태를 설정해 주세요.");
+        if(stay&&input.cleaningMinutes!==undefined&&input.nextReservationAt===undefined) {
+          const next=(await c.query(`SELECT min(reservation_start) start FROM reservations
+            WHERE room_id=$1 AND status='CONFIRMED' AND reservation_end>now()`,[id])).rows[0].start;
+          const held=(await c.query(`SELECT max(e.requested_checkout_at) until FROM extension_requests e JOIN orders o ON o.id=e.order_id
+            WHERE o.room_id=$1 AND o.approval_status='APPROVED' AND o.fulfillment_status NOT IN ('COMPLETED','CANCELLED')`,[id])).rows[0].until;
+          const end=Math.max(new Date(stay.expected_checkout_at).getTime(),held?new Date(held).getTime():0);
+          ensure(!next||new Date(next).getTime()>=end+input.cleaningMinutes*60000,
+            "변경할 청소시간이 현재 투숙·승인된 연장·다음 예약과 충돌합니다.",409);
+        }
         await c.query(`UPDATE rooms SET room_number=COALESCE($2,room_number),room_type=COALESCE($3,room_type),
           room_status=COALESCE($4,room_status),is_active=COALESCE($5,is_active),cleaning_minutes=COALESCE($6,cleaning_minutes),updated_at=now() WHERE id=$1`,
           [id,input.number,input.type,input.status,input.isActive,input.cleaningMinutes]);

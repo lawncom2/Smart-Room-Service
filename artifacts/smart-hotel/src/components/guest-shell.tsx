@@ -12,17 +12,25 @@ export type CartLine = { serviceId: number; name: string; price: number; quantit
 const KEY = "smart-hotel-cart-draft";
 const EVT = "smart-hotel-cart";
 
-function read(): CartLine[] {
-  try { const v = sessionStorage.getItem(KEY); return v ? (JSON.parse(v) as CartLine[]) : []; } catch { return []; }
+function read(key: string): CartLine[] {
+  try {
+    const v: unknown = JSON.parse(sessionStorage.getItem(key) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is CartLine => x && Number.isInteger(x.serviceId) && Number.isInteger(x.quantity) && x.quantity > 0 && x.quantity <= 20 && typeof x.name === "string" && Number.isInteger(x.price) && x.price >= 0 && ["FOOD", "AMENITY"].includes(x.serviceType)) : [];
+  } catch { return []; }
 }
 export function useCart() {
-  const [lines, setLines] = useState<CartLine[]>(read);
+  const ctx = useHotel();
+  const stayId = ctx.data?.guest?.id;
+  const key = `${KEY}:${stayId ?? "none"}`;
+  const [stored, setStored] = useState<{ key: string; lines: CartLine[] }>(() => ({ key, lines: read(key) }));
+  const lines = stayId ? (stored.key === key ? stored.lines : read(key)) : [];
   useEffect(() => {
-    const h = () => setLines(read());
+    const h = () => setStored({ key, lines: read(key) });
+    h();
     window.addEventListener(EVT, h);
     return () => window.removeEventListener(EVT, h);
-  }, []);
-  const write = (next: CartLine[]) => { sessionStorage.setItem(KEY, JSON.stringify(next.filter((l) => l.quantity > 0))); window.dispatchEvent(new Event(EVT)); };
+  }, [key]);
+  const write = (next: CartLine[]) => { sessionStorage.setItem(key, JSON.stringify(next.filter((l) => l.quantity > 0))); window.dispatchEvent(new Event(EVT)); };
   return {
     lines,
     count: lines.reduce((a, l) => a + l.quantity, 0),
@@ -30,10 +38,10 @@ export function useCart() {
     qty: (id: number) => lines.find((l) => l.serviceId === id)?.quantity ?? 0,
     set: (line: Omit<CartLine, "quantity">, quantity: number) => {
       const q = Math.max(0, Math.min(20, quantity));
-      const rest = read().filter((l) => l.serviceId !== line.serviceId);
+      const rest = read(key).filter((l) => l.serviceId !== line.serviceId);
       write(q > 0 ? [...rest, { ...line, quantity: q }] : rest);
     },
-    removeType: (t: CartLine["serviceType"]) => write(read().filter((l) => l.serviceType !== t)),
+    removeType: (t: CartLine["serviceType"]) => write(read(key).filter((l) => l.serviceType !== t)),
     clear: () => write([]),
   };
 }
@@ -48,6 +56,7 @@ const NAV = [
 export function GuestShell({ children }: { children: (g: GuestStay, ctx: HotelContext) => ReactNode }) {
   const ctx = useHotel();
   const [loc] = useLocation();
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const cart = useCart();
   const qc = useQueryClient();
   const logout = useLogoutHotel();
@@ -56,8 +65,11 @@ export function GuestShell({ children }: { children: (g: GuestStay, ctx: HotelCo
   const name = ctx.data?.settings.name ?? "SMART HOTEL";
 
   const leave = async () => {
-    try { await logout.mutateAsync(); } catch { /* ignore */ }
-    cart.clear(); qc.clear(); navigate("/");
+    setLogoutError(null);
+    try {
+      await logout.mutateAsync();
+      cart.clear(); qc.clear(); navigate("/");
+    } catch (e) { setLogoutError(errMsg(e)); }
   };
 
   let body: ReactNode;
@@ -72,6 +84,7 @@ export function GuestShell({ children }: { children: (g: GuestStay, ctx: HotelCo
     <div className="mx-auto flex min-h-[100dvh] max-w-md flex-col bg-background shadow-[0_0_60px_rgba(20,43,69,0.08)]">
       <header className="sticky top-0 z-20 flex items-center justify-between bg-[#142B45] px-5 py-3.5 text-[#F8F6F0]">
         <div>
+          {ctx.data?.settings.logoUrl && <img src={ctx.data.settings.logoUrl} alt={`${name} 로고`} className="mb-1 h-8 max-w-36 object-contain" />}
           <div className="text-[11px] font-bold tracking-[0.28em] text-[#C9A66B]">{name.toUpperCase()}</div>
           {guest && <div className="text-xs text-[#F8F6F0]/75">{guest.roomNumber}호 · {STAY_TYPE[guest.stayType]} · 퇴실 {hm(guest.checkoutAt)}</div>}
         </div>
@@ -85,7 +98,7 @@ export function GuestShell({ children }: { children: (g: GuestStay, ctx: HotelCo
           </div>
         )}
       </header>
-      <main className="flex-1 pb-28">{body}</main>
+      <main className="flex-1 pb-28">{logoutError && <p role="alert" className="p-4 text-sm text-red-700">나가기에 실패했습니다: {logoutError}</p>}{body}</main>
       {guest && (
         <nav className="fixed bottom-0 left-1/2 z-30 grid w-full max-w-md -translate-x-1/2 grid-cols-4 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
           {NAV.map(({ href, label, icon: Icon }) => {

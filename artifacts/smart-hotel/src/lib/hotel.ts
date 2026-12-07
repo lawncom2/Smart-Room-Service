@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+export { newKey, submissionKey, finishSubmission } from "./submission";
 import {
   useGetHotelContext,
   getGetHotelContextQueryKey,
@@ -81,8 +82,9 @@ export function useTitle(title: string, description?: string) {
 }
 
 export function useHotel() {
-  return useGetHotelContext({ query: { queryKey: getGetHotelContextQueryKey(), staleTime: 10_000 } });
+  return useGetHotelContext({ query: { queryKey: getGetHotelContextQueryKey(), staleTime: 3000, refetchInterval: 5000 } });
 }
+
 
 export function useInvalidateAll() {
   const qc = useQueryClient();
@@ -136,13 +138,11 @@ export function statusTone(s: string): Tone {
   return "neutral";
 }
 
-export function newKey(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
-  return `k-${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
-}
-
 export function downloadCsv(filename: string, rows: (string | number)[][]) {
-  const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const csv = rows.map((r) => r.map((c) => {
+    const value = typeof c === "string" && /^[\s]*[=+\-@\t\r]/.test(c) ? `'${c}` : String(c);
+    return `"${value.replace(/"/g, '""')}"`;
+  }).join(",")).join("\r\n");
   const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

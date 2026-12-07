@@ -3,7 +3,7 @@ import { AlertTriangle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { errMsg, statusTone, type Tone } from "@/lib/hotel";
+import { errMsg, statusTone, useHotel, type Tone } from "@/lib/hotel";
 
 const toneCls: Record<Tone, string> = {
   neutral: "bg-muted text-muted-foreground border-border",
@@ -32,13 +32,16 @@ export function DemoTag({ className }: { className?: string }) {
 }
 
 export function BrandMark({ light, small }: { light?: boolean; small?: boolean }) {
+  const ctx = useHotel();
+  const name = ctx.data?.settings.name ?? "SMART HOTEL";
+  const logo = ctx.data?.settings.logoUrl;
   return (
     <div className="flex items-center gap-2.5">
       <div className={cn("grid place-items-center rounded-full border", small ? "h-8 w-8" : "h-10 w-10", light ? "border-[#C9A66B]/70 text-[#C9A66B]" : "border-[#C9A66B] text-[#142B45]")}>
-        <span className="font-display text-sm font-bold">S</span>
+        {logo ? <img src={logo} alt={`${name} 로고`} className="h-full w-full rounded-full object-contain" /> : <span className="font-display text-sm font-bold">{name.slice(0, 1)}</span>}
       </div>
       <div className="leading-tight">
-        <div className={cn("text-[13px] font-bold tracking-[0.22em]", light ? "text-[#F8F6F0]" : "text-[#142B45]")}>SMART HOTEL</div>
+        <div className={cn("text-[13px] font-bold tracking-[0.22em]", light ? "text-[#F8F6F0]" : "text-[#142B45]")}>{name}</div>
         {!small && <div className={cn("text-[10px] tracking-[0.18em]", light ? "text-[#C9A66B]" : "text-[#8a6a35]")}>SERVICE v1.0 EDU</div>}
       </div>
     </div>

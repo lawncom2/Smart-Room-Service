@@ -38,6 +38,8 @@ router.get("/dashboard",async(req,res):Promise<void>=>{
   });
   const decision=orders.filter(o=>["APPROVED","REJECTED"].includes(o.approvalStatus));
   const done=orders.filter(o=>o.fulfillmentStatus==="COMPLETED");
+  const cancelled=orders.filter(o=>o.fulfillmentStatus==="CANCELLED"&&o.paymentStatus!=="REFUNDED");
+  const refunded=orders.filter(o=>o.paymentStatus==="REFUNDED");
   const popular=new Map<string,Point>();
   for(const o of paid) for(const i of o.items) {
     const p=popular.get(i.name)??{label:i.name,amount:0,count:0};
@@ -60,6 +62,8 @@ router.get("/dashboard",async(req,res):Promise<void>=>{
     monthAmount:sum(paid.filter(o=>paymentDay(o).startsWith(month))),
     actualRevenue:0,approvalRate:decision.length?Math.round(decision.filter(o=>o.approvalStatus==="APPROVED").length/decision.length*100):0,
     averageMinutes:completionTimes.rows[0]?.minutes??0,
+    cancelledCount:cancelled.length,cancelledAmount:sum(cancelled),
+    refundedCount:refunded.length,refundedAmount:sum(refunded),
     daily,byType:group(paid,o=>o.orderType),
     byRoom:group(paid,o=>`${o.roomNumber}호`),byMethod:group(paid,o=>o.paymentMethod??"OTHER"),
     popular:[...popular.values()].sort((a,b)=>b.count-a.count),hourly:[...hours.values()],

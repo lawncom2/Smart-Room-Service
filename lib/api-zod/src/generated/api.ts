@@ -313,6 +313,10 @@ export const GetHotelDashboardResponse = zod.object({
   "actualRevenue": zod.int(),
   "approvalRate": zod.number(),
   "averageMinutes": zod.number(),
+  "cancelledCount": zod.int(),
+  "cancelledAmount": zod.int(),
+  "refundedCount": zod.int(),
+  "refundedAmount": zod.int(),
   "daily": zod.array(zod.object({
   "label": zod.string(),
   "amount": zod.int(),

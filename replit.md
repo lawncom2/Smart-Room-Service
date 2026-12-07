@@ -17,6 +17,7 @@
 - Managed API workflow: `artifacts/api-server: API Server`
 - Managed web workflow: `artifacts/smart-hotel: web`
 - `pnpm run typecheck`
+- `pnpm --filter @workspace/smart-hotel test` — 검색 대소문자·숫자 정규화 및 응답 유실 후 재시도 키 보존 검사.
 - `node artifacts/api-server/tests/hotel-smoke.mjs` — API workflow must be running; tests create and clean up only their temporary room and orders.
 - `pnpm --filter @workspace/api-spec run codegen`
 - `pnpm --filter @workspace/db run push` — development schema only.

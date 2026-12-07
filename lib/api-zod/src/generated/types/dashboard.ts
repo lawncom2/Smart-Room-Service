@@ -21,6 +21,10 @@ export interface Dashboard {
   actualRevenue: number;
   approvalRate: number;
   averageMinutes: number;
+  cancelledCount: number;
+  cancelledAmount: number;
+  refundedCount: number;
+  refundedAmount: number;
   daily: MetricPoint[];
   byType: MetricPoint[];
   byRoom: MetricPoint[];

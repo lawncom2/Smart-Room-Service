@@ -8,6 +8,7 @@ import { PageHeader, ErrorState, ListSkeleton, EmptyState, DemoTag } from "@/com
 import { OrderDetailDialog, OrderStatusTrio } from "@/components/order-detail";
 import { StaffShell } from "@/components/staff-shell";
 import { useHotel, useTitle, won, dt, ORDER_TYPE, APPROVAL, PAYMENT, FULFILL, METHOD } from "@/lib/hotel";
+import { matchesTextSearch } from "@/lib/search";
 
 function F({ value, onChange, map, label, id }: { value: string; onChange: (v: string) => void; map: Record<string, string>; label: string; id: string }) {
   return (
@@ -33,8 +34,7 @@ function Body() {
   const [sel, setSel] = useState<HotelOrder | null>(null);
 
   const list = useMemo(() => (orders.data ?? []).filter((o) => {
-    const s = q.trim().toLowerCase();
-    if (s && !(o.roomNumber.includes(s) || o.orderNumber.toLowerCase().includes(s) || o.items.some((i) => i.name.toLowerCase().includes(s)) || (o.assignedTo ?? "").toLowerCase().includes(s))) return false;
+    if (!matchesTextSearch(q, [o.roomNumber, o.orderNumber, ...o.items.map(i => i.name), o.assignedTo])) return false;
     if (type !== "ALL" && o.orderType !== type) return false;
     if (ap !== "ALL" && o.approvalStatus !== ap) return false;
     if (pay !== "ALL" && o.paymentStatus !== pay) return false;
