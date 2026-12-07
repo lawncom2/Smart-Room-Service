@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "SMART HOTEL SERVICE"
+description = "교육용 객실 QR 주문·모의 결제 및 프런트 통합관리 플랫폼. 투숙객 서비스 신청, 직원 승인, 객실 운영, 메뉴, QR 및 교육용 통계를 제공합니다."
+version = "1.0.0"
+id = "artifacts/smart-hotel"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24092
+
+[services.development]
+run = "pnpm --filter @workspace/smart-hotel run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/smart-hotel", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/smart-hotel/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24092"
+BASE_PATH = "/"
