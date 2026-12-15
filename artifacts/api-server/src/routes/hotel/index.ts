@@ -5,6 +5,7 @@ import {
 } from "@workspace/api-zod";
 import { protect, identity, ensure, passwordMatches, session, hash, HotelError, audit, transaction } from "../../lib/hotel/core";
 import { settings } from "../../lib/hotel/queries";
+import { refreshExpiredDemoStay } from "../../lib/hotel/seed";
 import orders from "./orders";
 import management from "./management";
 import statistics from "./statistics";
@@ -39,10 +40,15 @@ router.post("/logout",async(req,res):Promise<void>=>{
 router.post("/guest",async(req,res):Promise<void>=>{
   const input=EnterGuestRoomBody.parse(req.body);
   await transaction(async c=>{
-    const r=(await c.query(`SELECT r.id FROM rooms r WHERE r.qr_token=$1 AND r.is_active AND r.hotel_id=1 FOR UPDATE`,[input.roomToken])).rows[0];
+    const r=(await c.query(`SELECT r.id, r.room_number FROM rooms r WHERE r.qr_token=$1 AND r.is_active AND r.hotel_id=1 FOR UPDATE`,[input.roomToken])).rows[0];
     ensure(r,"유효한 객실 QR과 이용 코드인지 확인해 주세요.",401);
-    const stay=(await c.query(`SELECT s.* FROM stays s WHERE s.room_id=$1 AND s.status='ACTIVE' AND s.expected_checkout_at>now()
+    let stay=(await c.query(`SELECT s.* FROM stays s WHERE s.room_id=$1 AND s.status='ACTIVE' AND s.expected_checkout_at>now()
       AND s.access_code=$2 FOR UPDATE`,[r.id,input.code])).rows[0];
+    if(!stay && r.room_number==="305" && input.code==="3050") {
+      const aged=(await c.query(`SELECT s.id FROM stays s WHERE s.room_id=$1 AND s.status='ACTIVE' AND s.expected_checkout_at<=now()
+        AND s.access_code='3050' FOR UPDATE`,[r.id])).rows[0];
+      if(aged) stay=await refreshExpiredDemoStay(c,r.id,r.room_number);
+    }
     ensure(stay,"이용 코드가 올바르지 않거나 이용 시간이 만료되었습니다.",401);
     // Session insertion uses the same room lock to avoid checkout races.
     const {token,hash:makeHash}=await import("../../lib/hotel/core");

@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg";
 import { transaction, passwordHash, token, audit } from "./core";
 
 export const defaultSettings = {
@@ -8,10 +9,47 @@ export const defaultSettings = {
   bankGuide:"교육은행 · 실습용 가상계좌 DEMO-305 (실제 입금 금지)\n주문번호를 입금자명으로 기재하는 과정을 실습합니다.",
   enabledMethods:["BANK","NAVER","KAKAO","CARD"],soundEnabled:true,
 };
+
+const SEEDED_ACTIVE_ROOMS = ["201", "202", "301", "304", "305", "401"];
+
+/** Refresh naturally aged-out ACTIVE stays on initial demo rooms without reopening checked-out stays. */
+export async function refreshExpiredDemoStay(c: PoolClient, roomId: number, roomNumber: string) {
+  const hours = roomNumber === "304" ? 2 : 24;
+  const checkout = new Date(Date.now() + hours * 3600000);
+  const updated = (await c.query(
+    `UPDATE stays
+     SET check_in_at = now() - interval '2 hours',
+         expected_checkout_at = $2
+     WHERE room_id = $1 AND status = 'ACTIVE' AND expected_checkout_at <= now()
+     RETURNING *`,
+    [roomId, checkout],
+  )).rows[0];
+  if (!updated) return null;
+  await c.query(
+    `UPDATE reservations
+     SET reservation_start = $2, reservation_end = $3
+     WHERE room_id = $1 AND status = 'CONFIRMED' AND reservation_end <= now()`,
+    [roomId, new Date(checkout.getTime() + 5 * 3600000), new Date(checkout.getTime() + 29 * 3600000)],
+  );
+  return updated;
+}
+
 export async function seedHotel() {
   await transaction(async c => {
     await c.query("SELECT pg_advisory_xact_lock(804502)");
-    if ((await c.query("SELECT id FROM hotels LIMIT 1")).rows.length) return;
+    if ((await c.query("SELECT id FROM hotels LIMIT 1")).rows.length) {
+      const expired = (await c.query(
+        `SELECT r.id, r.room_number
+         FROM rooms r
+         JOIN stays s ON s.room_id = r.id AND s.status = 'ACTIVE'
+         WHERE r.hotel_id = 1 AND r.room_number = ANY($1::text[]) AND s.expected_checkout_at <= now()`,
+        [SEEDED_ACTIVE_ROOMS],
+      )).rows;
+      for (const row of expired) {
+        await refreshExpiredDemoStay(c, row.id, row.room_number);
+      }
+      return;
+    }
     await c.query("INSERT INTO hotels(id,name,settings) VALUES(1,$1,$2)",[defaultSettings.name,JSON.stringify(defaultSettings)]);
     for (const [username,name,role] of [["admin","호텔 관리자","ADMIN"],["front","프런트 직원","FRONT"]])
       await c.query("INSERT INTO users(hotel_id,username,name,password_hash,role) VALUES(1,$1,$2,$3,$4)",[username,name,passwordHash("hotel2026!"),role]);
