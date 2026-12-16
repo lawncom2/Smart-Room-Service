@@ -48,44 +48,46 @@ function Catalog({ type }: { type: "FOOD" | "AMENITY" }) {
   const shown = list.filter((x) => (cat === "전체" || x.category === cat) && matchesTextSearch(q, [x.name, x.description]));
 
   return (
-    <div className="rise px-4 pt-4">
-      <div className="relative"><Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="검색" className="h-12 pl-10 text-base" data-testid="input-guest-search" /></div>
-      <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
-        {cats.map((c) => <button key={c} onClick={() => setCat(c)} className={cn("h-10 shrink-0 rounded-full border px-4 text-sm font-medium", cat === c ? "border-[#C9A66B] bg-[#C9A66B]/15 text-[#142B45]" : "bg-card")} data-testid={`button-cat-${c}`}>{c}</button>)}
-      </div>
-      {services.isLoading && <div className="mt-4 space-y-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>}
-      {services.isError && <div className="mt-4"><ErrorState error={services.error} onRetry={() => services.refetch()} /></div>}
-      <div className="mt-4 space-y-3">
-        {shown.map((x) => {
-          const n = cart.qty(x.id);
-          const line = { serviceId: x.id, name: x.name, price: x.price, serviceType: type };
-          return (
-            <div key={x.id} className={cn("flex items-center gap-3 rounded-2xl border bg-card p-4", !x.isAvailable && "opacity-60")} data-testid={`card-service-${x.id}`}>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2"><span className="text-[17px] font-bold text-[#142B45]">{x.name}</span>{!x.isAvailable && <span className="rounded bg-[#DC2626]/10 px-1.5 py-0.5 text-xs font-bold text-[#b91c1c]">품절</span>}</div>
-                <div className="text-sm text-muted-foreground">{x.description}</div>
-                <div className="mt-1 tabular font-semibold text-[#8a6a35]">{x.price === 0 ? "무료" : won(x.price)}</div>
-              </div>
-              {x.isAvailable && (n === 0 ? (
-                <Button className="h-12 px-5" onClick={() => cart.set(line, 1)} data-testid={`button-add-${x.id}`}>담기</Button>
-              ) : (
-                <div className="flex items-center rounded-xl border">
-                  <button className="grid h-12 w-11 place-items-center" onClick={() => cart.set(line, n - 1)} aria-label="수량 감소" data-testid={`button-dec-${x.id}`}><Minus className="h-4 w-4" /></button>
-                  <span className="w-7 text-center tabular font-bold" data-testid={`text-qty-${x.id}`}>{n}</span>
-                  <button className="grid h-12 w-11 place-items-center" onClick={() => cart.set(line, n + 1)} aria-label="수량 증가" data-testid={`button-inc-${x.id}`}><Plus className="h-4 w-4" /></button>
+    <>
+      <div className={cn("rise px-4 pt-4", cart.count > 0 && "pb-24")}>
+        <div className="relative"><Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="검색" className="h-12 pl-10 text-base" data-testid="input-guest-search" /></div>
+        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
+          {cats.map((c) => <button key={c} onClick={() => setCat(c)} className={cn("h-10 shrink-0 rounded-full border px-4 text-sm font-medium", cat === c ? "border-[#C9A66B] bg-[#C9A66B]/15 text-[#142B45]" : "bg-card")} data-testid={`button-cat-${c}`}>{c}</button>)}
+        </div>
+        {services.isLoading && <div className="mt-4 space-y-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>}
+        {services.isError && <div className="mt-4"><ErrorState error={services.error} onRetry={() => services.refetch()} /></div>}
+        <div className="mt-4 space-y-3">
+          {shown.map((x) => {
+            const n = cart.qty(x.id);
+            const line = { serviceId: x.id, name: x.name, price: x.price, serviceType: type };
+            return (
+              <div key={x.id} className={cn("flex items-center gap-3 rounded-2xl border bg-card p-4", !x.isAvailable && "opacity-60")} data-testid={`card-service-${x.id}`}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2"><span className="text-[17px] font-bold text-[#142B45]">{x.name}</span>{!x.isAvailable && <span className="rounded bg-[#DC2626]/10 px-1.5 py-0.5 text-xs font-bold text-[#b91c1c]">품절</span>}</div>
+                  <div className="text-sm text-muted-foreground">{x.description}</div>
+                  <div className="mt-1 tabular font-semibold text-[#8a6a35]">{x.price === 0 ? "무료" : won(x.price)}</div>
                 </div>
-              ))}
-            </div>
-          );
-        })}
-        {services.data && shown.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">표시할 서비스가 없습니다.</p>}
+                {x.isAvailable && (n === 0 ? (
+                  <Button className="h-12 px-5" onClick={() => cart.set(line, 1)} data-testid={`button-add-${x.id}`}>담기</Button>
+                ) : (
+                  <div className="flex items-center rounded-xl border">
+                    <button className="grid h-12 w-11 place-items-center" onClick={() => cart.set(line, n - 1)} aria-label="수량 감소" data-testid={`button-dec-${x.id}`}><Minus className="h-4 w-4" /></button>
+                    <span className="w-7 text-center tabular font-bold" data-testid={`text-qty-${x.id}`}>{n}</span>
+                    <button className="grid h-12 w-11 place-items-center" onClick={() => cart.set(line, n + 1)} aria-label="수량 증가" data-testid={`button-inc-${x.id}`}><Plus className="h-4 w-4" /></button>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+          {services.data && shown.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">표시할 서비스가 없습니다.</p>}
+        </div>
       </div>
       {cart.count > 0 && (
-        <Link href="/guest/cart" className="fixed bottom-20 left-1/2 z-20 flex h-14 w-[calc(100%-2rem)] max-w-[416px] -translate-x-1/2 items-center justify-between rounded-2xl bg-[#142B45] px-5 text-[#F8F6F0] shadow-lg" data-testid="link-go-cart">
+        <Link href="/guest/cart" className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-1/2 z-20 flex h-14 w-[calc(100%-2rem)] max-w-[416px] -translate-x-1/2 items-center justify-between rounded-2xl bg-[#142B45] px-5 text-[#F8F6F0] shadow-lg" data-testid="link-go-cart">
           <span className="flex items-center gap-2 font-semibold"><ShoppingBag className="h-5 w-5 text-[#C9A66B]" />장바구니 {cart.count}개</span><span className="tabular font-bold">{won(cart.total)} 예상</span>
         </Link>
       )}
-    </div>
+    </>
   );
 }
 
