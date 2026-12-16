@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { pool } from "@workspace/db";
-import { SubmitHotelOrderBody, SubmitHotelOrderResponse, ActOnOrderBody, ActOnOrderParams, ActOnOrderResponse, ListHotelOrdersResponse } from "@workspace/api-zod";
+import { SubmitHotelOrderBody, SubmitHotelOrderResponse, ActOnOrderBody, ActOnOrderParams, ActOnOrderResponse, ListHotelOrdersQueryParams, ListHotelOrdersResponse } from "@workspace/api-zod";
 import { audit, ensure, expireHolds, guest, identity, staff, token, transaction } from "../../lib/hotel/core";
 import { checkExtension, orderList, settings } from "../../lib/hotel/queries";
 import { MockPaymentProvider, ManualBankTransferProvider } from "../../lib/hotel/payments";
@@ -9,7 +9,8 @@ const router:IRouter=Router();
 router.get("/orders",async(req,res):Promise<void>=>{
   const who=await identity(req);
   ensure(who.user||who.guest,"로그인 또는 객실 접속이 필요합니다.",401);
-  res.json(ListHotelOrdersResponse.parse(await orderList(who.user?undefined:who.guest!.id)));
+  const query=ListHotelOrdersQueryParams.parse(req.query);
+  res.json(ListHotelOrdersResponse.parse(await orderList(who.user?undefined:who.guest!.id, who.user?query.sessionId:undefined)));
 });
 router.post("/orders",async(req,res):Promise<void>=>{
   const g=await guest(req);
@@ -48,10 +49,11 @@ router.post("/orders",async(req,res):Promise<void>=>{
         snapshots.push({serviceId:service.id,name:service.name,unitPrice:service.price,quantity:item.quantity,subtotal});
       }
     }
-    const o=(await c.query(`INSERT INTO orders(hotel_id,room_id,stay_id,order_number,order_type,idempotency_key,total_amount,
-      approval_status,payment_status,customer_memo) VALUES(1,$1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+    const o=(await c.query(`INSERT INTO orders(hotel_id,room_id,stay_id,training_session_id,order_number,order_type,idempotency_key,total_amount,
+      approval_status,payment_status,customer_memo)
+      VALUES(1,$1,$2,COALESCE($10,(SELECT id FROM training_sessions WHERE hotel_id=1 AND status='ACTIVE' LIMIT 1)),$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
       [g.roomId,g.id,`SH-${Date.now().toString(36).toUpperCase()}-${token().slice(0,4).toUpperCase()}`,input.orderType,input.idempotencyKey,total,
-        extension?"PENDING":"NOT_REQUIRED",total===0?"NOT_REQUIRED":"UNPAID",input.memo??""])).rows[0];
+        extension?"PENDING":"NOT_REQUIRED",total===0?"NOT_REQUIRED":"UNPAID",input.memo??"",stay.training_session_id??null])).rows[0];
     for(const item of snapshots) await c.query(`INSERT INTO order_items(order_id,service_id,service_name_snapshot,unit_price,quantity,subtotal)
       VALUES($1,$2,$3,$4,$5,$6)`,[o.id,item.serviceId,item.name,item.unitPrice,item.quantity,item.subtotal]);
     if(extension) await c.query(`INSERT INTO extension_requests(order_id,original_checkout_at,requested_checkout_at,extension_minutes) VALUES($1,$2,$3,$4)`,
@@ -154,7 +156,7 @@ router.post("/orders/:id/action",async(req,res):Promise<void>=>{
     }
     await c.query("UPDATE orders SET updated_at=now() WHERE id=$1",[id]);
     const after=(await c.query("SELECT approval_status,payment_status,fulfillment_status FROM orders WHERE id=$1",[id])).rows[0];
-    await audit(c,who.user?.name??`${who.guest!.roomNumber}호 고객`,who.user?.id??null,input.action,`주문 ${o.order_number}`,old,after,input.reason??"");
+    await audit(c,who.user?.name??`${who.guest!.roomNumber}호 고객`,who.user?.id??null,input.action,`주문 ${o.order_number}`,old,after,input.reason??"",o.training_session_id);
   });
   res.json(ActOnOrderResponse.parse({id,message:input.action==="confirm_bank"?"가상 입금내역을 확인하여 교육용 결제를 확인했습니다.":"처리 결과가 저장되었습니다."}));
 });

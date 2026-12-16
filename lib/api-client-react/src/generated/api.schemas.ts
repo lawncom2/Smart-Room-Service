@@ -165,6 +165,24 @@ export interface GuestStay {
   checkoutAt: string;
 }
 
+export type TrainingSessionStatus = typeof TrainingSessionStatus[keyof typeof TrainingSessionStatus];
+
+
+export const TrainingSessionStatus = {
+  ACTIVE: 'ACTIVE',
+  ENDED: 'ENDED',
+} as const;
+
+export interface TrainingSession {
+  id: number;
+  roundNumber: number;
+  name: string;
+  status: TrainingSessionStatus;
+  startedAt: string;
+  /** @nullable */
+  endedAt: string | null;
+}
+
 export interface HotelContext {
   settings: HotelSettings;
   user: StaffUser | null;
@@ -172,6 +190,86 @@ export interface HotelContext {
   demoRoomToken: string;
   paymentMode: HotelContextPaymentMode;
   tossConnected: boolean;
+  activeSession: TrainingSession | null;
+}
+
+export type TrainingSessionSummaryStatus = typeof TrainingSessionSummaryStatus[keyof typeof TrainingSessionSummaryStatus];
+
+
+export const TrainingSessionSummaryStatus = {
+  ACTIVE: 'ACTIVE',
+  ENDED: 'ENDED',
+} as const;
+
+export interface TrainingSessionSummary {
+  id: number;
+  roundNumber: number;
+  name: string;
+  status: TrainingSessionSummaryStatus;
+  startedAt: string;
+  /** @nullable */
+  endedAt: string | null;
+  /** @nullable */
+  startedByName: string | null;
+  note: string;
+  staysCount: number;
+  ordersCount: number;
+  completedOrdersCount: number;
+  paidAmount: number;
+  auditCount: number;
+}
+
+export interface TrainingSessionOperational {
+  activeStaysCount: number;
+  activeGuestSessionsCount: number;
+  pendingUnpaidCount: number;
+  pendingPaidCount: number;
+}
+
+export interface TrainingSessionsOverview {
+  /** @nullable */
+  activeSessionId: number | null;
+  sessions: TrainingSessionSummary[];
+  currentOperational: TrainingSessionOperational;
+}
+
+export type StartTrainingSessionInputPendingOrderPolicy = typeof StartTrainingSessionInputPendingOrderPolicy[keyof typeof StartTrainingSessionInputPendingOrderPolicy];
+
+
+export const StartTrainingSessionInputPendingOrderPolicy = {
+  CANCEL_ALL: 'CANCEL_ALL',
+  COMPLETE_PAID_CANCEL_UNPAID: 'COMPLETE_PAID_CANCEL_UNPAID',
+  BLOCK_IF_PENDING: 'BLOCK_IF_PENDING',
+} as const;
+
+export type StartTrainingSessionInputScenario = typeof StartTrainingSessionInputScenario[keyof typeof StartTrainingSessionInputScenario];
+
+
+export const StartTrainingSessionInputScenario = {
+  STANDARD: 'STANDARD',
+  CLEAN: 'CLEAN',
+} as const;
+
+export interface StartTrainingSessionInput {
+  /** @maxLength 80 */
+  name?: string;
+  /** @maxLength 500 */
+  note?: string;
+  pendingOrderPolicy: StartTrainingSessionInputPendingOrderPolicy;
+  scenario?: StartTrainingSessionInputScenario;
+  confirmCloseActive: boolean;
+}
+
+export interface StartTrainingSessionResult {
+  message: string;
+  session: TrainingSessionSummary;
+  closedStaysCount: number;
+  revokedGuestSessionsCount: number;
+  cancelledOrdersCount: number;
+  refundedOrdersCount: number;
+  completedOrdersCount: number;
+  createdStaysCount: number;
+  createdOrdersCount: number;
 }
 
 export type RoomStatus = typeof RoomStatus[keyof typeof RoomStatus];
@@ -404,6 +502,10 @@ export interface HotelOrder {
   roomId: number;
   roomNumber: string;
   stayId: number;
+  /** @nullable */
+  trainingSessionId: number | null;
+  /** @nullable */
+  trainingSessionLabel: string | null;
   orderType: string;
   totalAmount: number;
   approvalStatus: string;
@@ -433,6 +535,9 @@ export interface MetricPoint {
 }
 
 export interface Dashboard {
+  /** @nullable */
+  sessionId: number | null;
+  sessionLabel: string;
   totalRooms: number;
   occupiedRooms: number;
   newOrders: number;
@@ -460,6 +565,10 @@ export interface Dashboard {
 
 export interface AuditEntry {
   id: number;
+  /** @nullable */
+  trainingSessionId: number | null;
+  /** @nullable */
+  trainingSessionLabel: string | null;
   actor: string;
   action: string;
   target: string;
@@ -476,4 +585,25 @@ export interface HotelNotification {
   orderId: number;
   createdAt: string;
 }
+
+export type ListHotelOrdersParams = {
+/**
+ * @minimum 0
+ */
+sessionId?: number;
+};
+
+export type GetHotelDashboardParams = {
+/**
+ * @minimum 0
+ */
+sessionId?: number;
+};
+
+export type ListHotelAuditParams = {
+/**
+ * @minimum 0
+ */
+sessionId?: number;
+};
 

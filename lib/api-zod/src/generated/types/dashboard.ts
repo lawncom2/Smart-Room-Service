@@ -8,6 +8,9 @@
 import type { MetricPoint } from './metricPoint';
 
 export interface Dashboard {
+  /** @nullable */
+  sessionId: number | null;
+  sessionLabel: string;
   totalRooms: number;
   occupiedRooms: number;
   newOrders: number;

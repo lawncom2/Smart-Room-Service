@@ -1,6 +1,12 @@
 import { useMemo, useState } from "react";
-import { useListHotelOrders, getListHotelOrdersQueryKey, type HotelOrder } from "@workspace/api-client-react";
-import { Search, ClipboardList, FilterX } from "lucide-react";
+import {
+  useListHotelOrders,
+  getListHotelOrdersQueryKey,
+  useListTrainingSessions,
+  getListTrainingSessionsQueryKey,
+  type HotelOrder,
+} from "@workspace/api-client-react";
+import { Search, ClipboardList, FilterX, Layers } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -25,7 +31,15 @@ function F({ value, onChange, map, label, id }: { value: string; onChange: (v: s
 function Body() {
   const ctx = useHotel();
   const user = ctx.data?.user;
-  const orders = useListHotelOrders({ query: { enabled: !!user, refetchInterval: 5000, queryKey: getListHotelOrdersQueryKey() } });
+  const [sessionFilter, setSessionFilter] = useState("ACTIVE");
+  const sessionsQuery = useListTrainingSessions({
+    query: { enabled: !!user, refetchInterval: 5000, queryKey: getListTrainingSessionsQueryKey() },
+  });
+  const orderParams =
+    sessionFilter === "ALL" ? { sessionId: 0 } : sessionFilter === "ACTIVE" ? undefined : { sessionId: Number(sessionFilter) };
+  const orders = useListHotelOrders(orderParams, {
+    query: { enabled: !!user, refetchInterval: 5000, queryKey: getListHotelOrdersQueryKey(orderParams) },
+  });
   const [q, setQ] = useState("");
   const [type, setType] = useState("ALL");
   const [ap, setAp] = useState("ALL");
@@ -34,7 +48,7 @@ function Body() {
   const [sel, setSel] = useState<HotelOrder | null>(null);
 
   const list = useMemo(() => (orders.data ?? []).filter((o) => {
-    if (!matchesTextSearch(q, [o.roomNumber, o.orderNumber, ...o.items.map(i => i.name), o.assignedTo])) return false;
+    if (!matchesTextSearch(q, [o.roomNumber, o.orderNumber, ...o.items.map(i => i.name), o.assignedTo, o.trainingSessionLabel])) return false;
     if (type !== "ALL" && o.orderType !== type) return false;
     if (ap !== "ALL" && o.approvalStatus !== ap) return false;
     if (pay !== "ALL" && o.paymentStatus !== pay) return false;
@@ -42,11 +56,36 @@ function Body() {
     return true;
   }), [orders.data, q, type, ap, pay, ful]);
   const selected = sel ? (orders.data ?? []).find((o) => o.id === sel.id) ?? sel : null;
-  const reset = () => { setQ(""); setType("ALL"); setAp("ALL"); setPay("ALL"); setFul("ALL"); };
+  const reset = () => { setQ(""); setType("ALL"); setAp("ALL"); setPay("ALL"); setFul("ALL"); setSessionFilter("ACTIVE"); };
 
   return (
     <>
-      <PageHeader eyebrow="ORDERS" title="주문 관리" desc="승인·결제·처리 상태가 분리되어 있습니다. 행을 눌러 상세 확인 및 처리하세요. 완료된 기록은 삭제되지 않습니다." />
+      <PageHeader
+        eyebrow="ORDERS"
+        title="주문 관리"
+        desc="승인·결제·처리 상태가 분리되어 있습니다. 행을 눌러 상세 확인 및 처리하세요. 완료된 기록은 회차별로 보존되며 삭제되지 않습니다."
+        actions={
+          <Select value={sessionFilter} onValueChange={setSessionFilter}>
+            <SelectTrigger className="h-11 w-56 bg-card" data-testid="select-orders-session">
+              <div className="flex items-center gap-1.5 truncate">
+                <Layers className="h-4 w-4 shrink-0 text-[#8a6a35]" />
+                <SelectValue placeholder="실습 회차" />
+              </div>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ACTIVE">
+                현재 회차{ctx.data?.activeSession ? ` (${ctx.data.activeSession.name})` : ""}
+              </SelectItem>
+              <SelectItem value="ALL">전체 회차</SelectItem>
+              {(sessionsQuery.data?.sessions ?? []).map((s) => (
+                <SelectItem key={s.id} value={String(s.id)}>
+                  {s.name} {s.status === "ACTIVE" ? "(진행 중)" : "(종료)"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+      />
       <div className="mb-4 flex flex-col gap-2 rounded-2xl border bg-card p-3 lg:flex-row">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -72,7 +111,12 @@ function Body() {
             <tbody>
               {list.map((o) => (
                 <tr key={o.id} onClick={() => setSel(o)} className="cursor-pointer border-b last:border-0 hover:bg-[#C9A66B]/6" data-testid={`row-order-${o.id}`}>
-                  <td className="px-4 py-3 font-mono text-xs">{o.orderNumber}</td>
+                  <td className="px-4 py-3">
+                    <div className="font-mono text-xs">{o.orderNumber}</div>
+                    {sessionFilter !== "ACTIVE" && o.trainingSessionLabel && (
+                      <div className="mt-0.5 text-[11px] text-[#8a6a35]">{o.trainingSessionLabel}</div>
+                    )}
+                  </td>
                   <td className="px-4 py-3 font-display text-base font-bold text-[#142B45]">{o.roomNumber}</td>
                   <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">{dt(o.createdAt)}</td>
                   <td className="px-4 py-3 whitespace-nowrap">{ORDER_TYPE[o.orderType] ?? o.orderType}</td>

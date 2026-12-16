@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader, Panel, Pill, DemoTag } from "@/components/hotel-ui";
 import { StaffShell } from "@/components/staff-shell";
+import { TrainingSessionPanel } from "@/components/training-session-panel";
 import { useHotel, useTitle, errMsg, METHOD, useInvalidateAll } from "@/lib/hotel";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -42,6 +43,9 @@ function Body() {
         actions={<Button className="h-11" onClick={submit} disabled={save.isPending} data-testid="button-save-settings">{save.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />}저장</Button>} />
       {err && <div className="mb-4 rounded-xl border border-[#DC2626]/25 bg-[#DC2626]/5 px-4 py-3 text-sm text-[#b91c1c]" data-testid="text-settings-error">{err}</div>}
       <div className="grid gap-5 xl:grid-cols-2">
+        <div className="xl:col-span-2">
+          <TrainingSessionPanel />
+        </div>
         <Panel title="기본 정보">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="호텔 이름"><Input className="h-11" value={f.name} onChange={(e) => set("name", e.target.value)} data-testid="input-hotel-name" /></Field>

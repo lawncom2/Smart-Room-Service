@@ -12,6 +12,22 @@ export const users = pgTable("users", {
   passwordHash: text("password_hash").notNull(), role: text("role").notNull(),
   isActive: boolean("is_active").notNull().default(true), createdAt: time("created_at"),
 }, t => [check("users_role", sql`${t.role} IN ('ADMIN','FRONT')`)]);
+export const trainingSessions = pgTable("training_sessions", {
+  id: serial("id").primaryKey(),
+  hotelId: integer("hotel_id").notNull().references(() => hotels.id),
+  roundNumber: integer("round_number").notNull(),
+  name: text("name").notNull(),
+  status: text("status").notNull().default("ACTIVE"),
+  startedAt: time("started_at"),
+  endedAt: timestamp("ended_at", { withTimezone: true }),
+  startedBy: integer("started_by").references(() => users.id),
+  note: text("note").notNull().default(""),
+}, t => [
+  uniqueIndex("training_session_hotel_round").on(t.hotelId, t.roundNumber),
+  uniqueIndex("one_active_training_session").on(t.hotelId).where(sql`${t.status} = 'ACTIVE'`),
+  check("training_session_status", sql`${t.status} IN ('ACTIVE','ENDED')`),
+  check("training_session_round", sql`${t.roundNumber} >= 1`),
+]);
 export const rooms = pgTable("rooms", {
   id: serial("id").primaryKey(), hotelId: integer("hotel_id").notNull().references(() => hotels.id),
   number: text("room_number").notNull(), type: text("room_type").notNull(),
@@ -25,12 +41,15 @@ export const rooms = pgTable("rooms", {
 ]);
 export const stays = pgTable("stays", {
   id: serial("id").primaryKey(), hotelId: integer("hotel_id").notNull().references(() => hotels.id),
-  roomId: integer("room_id").notNull().references(() => rooms.id), stayType: text("stay_type").notNull(),
+  roomId: integer("room_id").notNull().references(() => rooms.id),
+  trainingSessionId: integer("training_session_id").references(() => trainingSessions.id),
+  stayType: text("stay_type").notNull(),
   checkInAt: time("check_in_at"), checkoutAt: timestamp("expected_checkout_at", { withTimezone: true }).notNull(),
   actualCheckoutAt: timestamp("actual_checkout_at", { withTimezone: true }), status: text("status").notNull().default("ACTIVE"),
   accessCode: text("access_code").notNull(),
 }, t => [
   uniqueIndex("one_active_stay_per_room").on(t.roomId).where(sql`${t.status} = 'ACTIVE'`),
+  index("stays_session").on(t.trainingSessionId),
   check("stays_type", sql`${t.stayType} IN ('DAY','NIGHT')`),
 ]);
 export const sessions = pgTable("guest_sessions", {
@@ -59,6 +78,7 @@ export const services = pgTable("services", {
 export const orders = pgTable("orders", {
   id: serial("id").primaryKey(), hotelId: integer("hotel_id").notNull().references(() => hotels.id),
   roomId: integer("room_id").notNull().references(() => rooms.id), stayId: integer("stay_id").notNull().references(() => stays.id),
+  trainingSessionId: integer("training_session_id").references(() => trainingSessions.id),
   orderNumber: text("order_number").notNull().unique(), orderType: text("order_type").notNull(),
   idempotencyKey: text("idempotency_key").notNull().unique(), totalAmount: integer("total_amount").notNull(),
   approvalStatus: text("approval_status").notNull(), paymentStatus: text("payment_status").notNull(),
@@ -70,6 +90,7 @@ export const orders = pgTable("orders", {
   createdAt: time("created_at"), updatedAt: time("updated_at"),
 }, t => [
   index("orders_stay_created").on(t.stayId, t.createdAt), index("orders_hotel_created").on(t.hotelId, t.createdAt),
+  index("orders_session_created").on(t.trainingSessionId, t.createdAt),
   check("order_amount", sql`${t.totalAmount} >= 0`),
   check("order_type", sql`${t.orderType} IN ('FOOD','AMENITY','DAY_EXTENSION','NIGHT_EXTENSION')`),
   check("order_approval", sql`${t.approvalStatus} IN ('NOT_REQUIRED','PENDING','APPROVED','REJECTED','EXPIRED')`),
@@ -103,11 +124,15 @@ export const notifications = pgTable("notifications", {
 });
 export const auditLogs = pgTable("audit_logs", {
   id: serial("id").primaryKey(), hotelId: integer("hotel_id").notNull().references(() => hotels.id),
+  trainingSessionId: integer("training_session_id").references(() => trainingSessions.id),
   userId: integer("user_id").references(() => users.id), actor: text("actor").notNull(),
   target: text("target").notNull(), action: text("action").notNull(),
   oldValue: jsonb("old_value").notNull(), newValue: jsonb("new_value").notNull(),
   reason: text("reason").notNull().default(""), createdAt: time("created_at"),
-}, t => [index("audit_hotel_created").on(t.hotelId, t.createdAt)]);
+}, t => [
+  index("audit_hotel_created").on(t.hotelId, t.createdAt),
+  index("audit_session_created").on(t.trainingSessionId, t.createdAt),
+]);
 export const settings = pgTable("settings", {
   id: serial("id").primaryKey(), hotelId: integer("hotel_id").notNull().references(() => hotels.id),
   key: text("setting_key").notNull(), value: jsonb("setting_value").notNull(), updatedAt: time("updated_at"),

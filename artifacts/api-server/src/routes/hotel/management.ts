@@ -3,7 +3,7 @@ import { pool } from "@workspace/db";
 import {
   SaveRoomBody, SaveRoomResponse, ListRoomsResponse, SaveServiceBody, SaveServiceResponse, ListServicesResponse,
   SaveHotelSettingsBody, SaveHotelSettingsResponse, SaveHotelUserBody, SaveHotelUserResponse, ListHotelUsersResponse,
-  ListHotelAuditResponse, ListHotelNotificationsResponse, ReadHotelNotificationsResponse,
+  ListHotelAuditQueryParams, ListHotelAuditResponse, ListHotelNotificationsResponse, ReadHotelNotificationsResponse,
 } from "@workspace/api-zod";
 import { audit, ensure, identity, passwordHash, staff, token, transaction } from "../../lib/hotel/core";
 import { roomList, serviceList } from "../../lib/hotel/queries";
@@ -80,7 +80,8 @@ router.post("/rooms",async(req,res):Promise<void>=>{
         const reservation=(await c.query(`SELECT min(reservation_start) next FROM reservations WHERE room_id=$1 AND status='CONFIRMED' AND reservation_end>now()`,[id])).rows[0];
         ensure(!reservation.next||checkout.getTime()+room.cleaning_minutes*60000<=new Date(reservation.next).getTime(),"다음 예약 및 청소시간과 겹칩니다.",409);
         code=token().slice(0,8).toUpperCase();
-        await c.query("INSERT INTO stays(hotel_id,room_id,stay_type,expected_checkout_at,access_code) VALUES(1,$1,$2,$3,$4)",[id,input.stayType??"NIGHT",checkout,code]);
+        await c.query(`INSERT INTO stays(hotel_id,room_id,training_session_id,stay_type,expected_checkout_at,access_code)
+          VALUES(1,$1,(SELECT id FROM training_sessions WHERE hotel_id=1 AND status='ACTIVE' LIMIT 1),$2,$3,$4)`,[id,input.stayType??"NIGHT",checkout,code]);
         await c.query("UPDATE rooms SET room_status='OCCUPIED',updated_at=now() WHERE id=$1",[id]);
         break;
       }
@@ -173,13 +174,22 @@ router.post("/users",async(req,res):Promise<void>=>{
 });
 router.get("/audit",async(req,res):Promise<void>=>{
   await staff(req,true);
-  const {rows}=await pool.query(`SELECT id,actor,action,target,reason,old_value "oldValue",new_value "newValue",created_at "createdAt"
-    FROM audit_logs WHERE hotel_id=1 ORDER BY created_at DESC,id DESC LIMIT 1000`);
-  res.json(ListHotelAuditResponse.parse(rows.map(r=>({...r,oldValue:JSON.stringify(r.oldValue),newValue:JSON.stringify(r.newValue),createdAt:r.createdAt.toISOString()}))));
+  const query=ListHotelAuditQueryParams.parse(req.query);
+  const filterSessionId=query.sessionId&&query.sessionId>0?query.sessionId:null;
+  const {rows}=await pool.query(`SELECT a.id,a.training_session_id "trainingSessionId",ts.name "trainingSessionLabel",
+      a.actor,a.action,a.target,a.reason,a.old_value "oldValue",a.new_value "newValue",a.created_at "createdAt"
+    FROM audit_logs a LEFT JOIN training_sessions ts ON ts.id=a.training_session_id
+    WHERE a.hotel_id=1 AND ($1::integer IS NULL OR a.training_session_id=$1)
+    ORDER BY a.created_at DESC,a.id DESC LIMIT 1000`,[filterSessionId]);
+  res.json(ListHotelAuditResponse.parse(rows.map(r=>({...r,trainingSessionId:r.trainingSessionId??null,trainingSessionLabel:r.trainingSessionLabel??null,oldValue:JSON.stringify(r.oldValue),newValue:JSON.stringify(r.newValue),createdAt:r.createdAt.toISOString()}))));
 });
 router.get("/notifications",async(req,res):Promise<void>=>{
   await staff(req);
-  const {rows}=await pool.query(`SELECT id,message,is_read "isRead",order_id "orderId",created_at "createdAt" FROM notifications WHERE hotel_id=1 ORDER BY id DESC LIMIT 100`);
+  const {rows}=await pool.query(`SELECT n.id,n.message,n.is_read "isRead",n.order_id "orderId",n.created_at "createdAt"
+    FROM notifications n JOIN orders o ON o.id=n.order_id
+    WHERE n.hotel_id=1
+      AND (o.training_session_id IS NULL OR o.training_session_id=(SELECT id FROM training_sessions WHERE hotel_id=1 AND status='ACTIVE' LIMIT 1))
+    ORDER BY n.id DESC LIMIT 100`);
   res.json(ListHotelNotificationsResponse.parse(rows.map(r=>({...r,createdAt:r.createdAt.toISOString()}))));
 });
 router.post("/notifications",async(req,res):Promise<void>=>{

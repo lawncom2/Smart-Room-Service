@@ -14,7 +14,7 @@ export default function GuestPaymentResult() {
 
 function Inner() {
   const id = Number(new URLSearchParams(useSearch()).get("orderId"));
-  const orders = useListHotelOrders({ query: { refetchInterval: 5000, queryKey: getListHotelOrdersQueryKey() } });
+  const orders = useListHotelOrders(undefined, { query: { refetchInterval: 5000, queryKey: getListHotelOrdersQueryKey() } });
   const o = orders.data?.find((x) => x.id === id);
   if (orders.isLoading) return <div className="p-4"><Skeleton className="h-72 rounded-2xl" /></div>;
   if (orders.isError) return <div className="p-4"><ErrorState error={orders.error} onRetry={() => orders.refetch()} /></div>;

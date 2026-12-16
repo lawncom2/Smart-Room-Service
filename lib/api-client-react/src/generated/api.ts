@@ -28,12 +28,15 @@ import type {
   AuditEntry,
   Credentials,
   Dashboard,
+  GetHotelDashboardParams,
   GuestEntry,
   HealthStatus,
   HotelContext,
   HotelNotification,
   HotelOrder,
   HotelSettings,
+  ListHotelAuditParams,
+  ListHotelOrdersParams,
   OrderAction,
   OrderInput,
   Result,
@@ -42,6 +45,9 @@ import type {
   Service,
   ServiceInput,
   StaffUser,
+  StartTrainingSessionInput,
+  StartTrainingSessionResult,
+  TrainingSessionsOverview,
   UserInput
 } from './api.schemas';
 
@@ -848,17 +854,24 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getSaveServiceMutationOptions(options), queryClient);
     }
 
-export const getListHotelOrdersUrl = () => {
+export const getListHotelOrdersUrl = (params?: ListHotelOrdersParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/hotel/orders`
+  return stringifiedParams.length > 0 ? `/api/hotel/orders?${stringifiedParams}` : `/api/hotel/orders`
 }
 
-export const listHotelOrders = async ( options?: Parameters<typeof customFetch>[1]): Promise<HotelOrder[]> => {
+export const listHotelOrders = async (params?: ListHotelOrdersParams, options?: Parameters<typeof customFetch>[1]): Promise<HotelOrder[]> => {
 
-  return customFetch<HotelOrder[]>(getListHotelOrdersUrl(),
+  return customFetch<HotelOrder[]>(getListHotelOrdersUrl(params),
   {
     ...options,
     method: 'GET'
@@ -871,23 +884,23 @@ export const listHotelOrders = async ( options?: Parameters<typeof customFetch>[
 
 
 
-export const getListHotelOrdersQueryKey = () => {
+export const getListHotelOrdersQueryKey = (params?: ListHotelOrdersParams,) => {
     return [
-    `/api/hotel/orders`
+    `/api/hotel/orders`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListHotelOrdersQueryOptions = <TData = Awaited<ReturnType<typeof listHotelOrders>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListHotelOrdersQueryOptions = <TData = Awaited<ReturnType<typeof listHotelOrders>>, TError = ErrorType<unknown>>(params?: ListHotelOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListHotelOrdersQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListHotelOrdersQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listHotelOrders>>> = ({ signal }) => listHotelOrders({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listHotelOrders>>> = ({ signal }) => listHotelOrders(params, { signal, ...requestOptions });
 
 
 
@@ -901,7 +914,7 @@ export type ListHotelOrdersQueryError = ErrorType<unknown>
 
 
 export function useListHotelOrders<TData = Awaited<ReturnType<typeof listHotelOrders>>, TError = ErrorType<unknown>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelOrders>>, TError, TData>> & Pick<
+ params: undefined |  ListHotelOrdersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelOrders>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listHotelOrders>>,
           TError,
@@ -911,7 +924,7 @@ export function useListHotelOrders<TData = Awaited<ReturnType<typeof listHotelOr
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListHotelOrders<TData = Awaited<ReturnType<typeof listHotelOrders>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelOrders>>, TError, TData>> & Pick<
+ params?: ListHotelOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelOrders>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listHotelOrders>>,
           TError,
@@ -921,16 +934,16 @@ export function useListHotelOrders<TData = Awaited<ReturnType<typeof listHotelOr
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListHotelOrders<TData = Awaited<ReturnType<typeof listHotelOrders>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListHotelOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useListHotelOrders<TData = Awaited<ReturnType<typeof listHotelOrders>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListHotelOrdersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListHotelOrdersQueryOptions(options)
+  const queryOptions = getListHotelOrdersQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -1108,17 +1121,24 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getActOnOrderMutationOptions(options), queryClient);
     }
 
-export const getGetHotelDashboardUrl = () => {
+export const getGetHotelDashboardUrl = (params?: GetHotelDashboardParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/hotel/dashboard`
+  return stringifiedParams.length > 0 ? `/api/hotel/dashboard?${stringifiedParams}` : `/api/hotel/dashboard`
 }
 
-export const getHotelDashboard = async ( options?: Parameters<typeof customFetch>[1]): Promise<Dashboard> => {
+export const getHotelDashboard = async (params?: GetHotelDashboardParams, options?: Parameters<typeof customFetch>[1]): Promise<Dashboard> => {
 
-  return customFetch<Dashboard>(getGetHotelDashboardUrl(),
+  return customFetch<Dashboard>(getGetHotelDashboardUrl(params),
   {
     ...options,
     method: 'GET'
@@ -1131,23 +1151,23 @@ export const getHotelDashboard = async ( options?: Parameters<typeof customFetch
 
 
 
-export const getGetHotelDashboardQueryKey = () => {
+export const getGetHotelDashboardQueryKey = (params?: GetHotelDashboardParams,) => {
     return [
-    `/api/hotel/dashboard`
+    `/api/hotel/dashboard`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetHotelDashboardQueryOptions = <TData = Awaited<ReturnType<typeof getHotelDashboard>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHotelDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetHotelDashboardQueryOptions = <TData = Awaited<ReturnType<typeof getHotelDashboard>>, TError = ErrorType<unknown>>(params?: GetHotelDashboardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHotelDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetHotelDashboardQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetHotelDashboardQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHotelDashboard>>> = ({ signal }) => getHotelDashboard({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getHotelDashboard>>> = ({ signal }) => getHotelDashboard(params, { signal, ...requestOptions });
 
 
 
@@ -1161,7 +1181,7 @@ export type GetHotelDashboardQueryError = ErrorType<unknown>
 
 
 export function useGetHotelDashboard<TData = Awaited<ReturnType<typeof getHotelDashboard>>, TError = ErrorType<unknown>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHotelDashboard>>, TError, TData>> & Pick<
+ params: undefined |  GetHotelDashboardParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHotelDashboard>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getHotelDashboard>>,
           TError,
@@ -1171,7 +1191,7 @@ export function useGetHotelDashboard<TData = Awaited<ReturnType<typeof getHotelD
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetHotelDashboard<TData = Awaited<ReturnType<typeof getHotelDashboard>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHotelDashboard>>, TError, TData>> & Pick<
+ params?: GetHotelDashboardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHotelDashboard>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getHotelDashboard>>,
           TError,
@@ -1181,16 +1201,16 @@ export function useGetHotelDashboard<TData = Awaited<ReturnType<typeof getHotelD
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetHotelDashboard<TData = Awaited<ReturnType<typeof getHotelDashboard>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHotelDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: GetHotelDashboardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHotelDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useGetHotelDashboard<TData = Awaited<ReturnType<typeof getHotelDashboard>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHotelDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: GetHotelDashboardParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getHotelDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetHotelDashboardQueryOptions(options)
+  const queryOptions = getGetHotelDashboardQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -1462,17 +1482,24 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getSaveHotelUserMutationOptions(options), queryClient);
     }
 
-export const getListHotelAuditUrl = () => {
+export const getListHotelAuditUrl = (params?: ListHotelAuditParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/hotel/audit`
+  return stringifiedParams.length > 0 ? `/api/hotel/audit?${stringifiedParams}` : `/api/hotel/audit`
 }
 
-export const listHotelAudit = async ( options?: Parameters<typeof customFetch>[1]): Promise<AuditEntry[]> => {
+export const listHotelAudit = async (params?: ListHotelAuditParams, options?: Parameters<typeof customFetch>[1]): Promise<AuditEntry[]> => {
 
-  return customFetch<AuditEntry[]>(getListHotelAuditUrl(),
+  return customFetch<AuditEntry[]>(getListHotelAuditUrl(params),
   {
     ...options,
     method: 'GET'
@@ -1485,23 +1512,23 @@ export const listHotelAudit = async ( options?: Parameters<typeof customFetch>[1
 
 
 
-export const getListHotelAuditQueryKey = () => {
+export const getListHotelAuditQueryKey = (params?: ListHotelAuditParams,) => {
     return [
-    `/api/hotel/audit`
+    `/api/hotel/audit`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListHotelAuditQueryOptions = <TData = Awaited<ReturnType<typeof listHotelAudit>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelAudit>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getListHotelAuditQueryOptions = <TData = Awaited<ReturnType<typeof listHotelAudit>>, TError = ErrorType<unknown>>(params?: ListHotelAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelAudit>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListHotelAuditQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListHotelAuditQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listHotelAudit>>> = ({ signal }) => listHotelAudit({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listHotelAudit>>> = ({ signal }) => listHotelAudit(params, { signal, ...requestOptions });
 
 
 
@@ -1515,7 +1542,7 @@ export type ListHotelAuditQueryError = ErrorType<unknown>
 
 
 export function useListHotelAudit<TData = Awaited<ReturnType<typeof listHotelAudit>>, TError = ErrorType<unknown>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelAudit>>, TError, TData>> & Pick<
+ params: undefined |  ListHotelAuditParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelAudit>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listHotelAudit>>,
           TError,
@@ -1525,7 +1552,7 @@ export function useListHotelAudit<TData = Awaited<ReturnType<typeof listHotelAud
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListHotelAudit<TData = Awaited<ReturnType<typeof listHotelAudit>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelAudit>>, TError, TData>> & Pick<
+ params?: ListHotelAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelAudit>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listHotelAudit>>,
           TError,
@@ -1535,16 +1562,16 @@ export function useListHotelAudit<TData = Awaited<ReturnType<typeof listHotelAud
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListHotelAudit<TData = Awaited<ReturnType<typeof listHotelAudit>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelAudit>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListHotelAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelAudit>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useListHotelAudit<TData = Awaited<ReturnType<typeof listHotelAudit>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelAudit>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: ListHotelAuditParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listHotelAudit>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListHotelAuditQueryOptions(options)
+  const queryOptions = getListHotelAuditQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -1556,6 +1583,183 @@ export function useListHotelAudit<TData = Awaited<ReturnType<typeof listHotelAud
 
 
 
+
+export const getListTrainingSessionsUrl = () => {
+
+
+
+
+  return `/api/hotel/training-sessions`
+}
+
+export const listTrainingSessions = async ( options?: Parameters<typeof customFetch>[1]): Promise<TrainingSessionsOverview> => {
+
+  return customFetch<TrainingSessionsOverview>(getListTrainingSessionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTrainingSessionsQueryKey = () => {
+    return [
+    `/api/hotel/training-sessions`
+    ] as const;
+    }
+
+
+export const getListTrainingSessionsQueryOptions = <TData = Awaited<ReturnType<typeof listTrainingSessions>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrainingSessions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTrainingSessionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTrainingSessions>>> = ({ signal }) => listTrainingSessions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTrainingSessions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTrainingSessionsQueryResult = NonNullable<Awaited<ReturnType<typeof listTrainingSessions>>>
+export type ListTrainingSessionsQueryError = ErrorType<unknown>
+
+
+export function useListTrainingSessions<TData = Awaited<ReturnType<typeof listTrainingSessions>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrainingSessions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTrainingSessions>>,
+          TError,
+          Awaited<ReturnType<typeof listTrainingSessions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTrainingSessions<TData = Awaited<ReturnType<typeof listTrainingSessions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrainingSessions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTrainingSessions>>,
+          TError,
+          Awaited<ReturnType<typeof listTrainingSessions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListTrainingSessions<TData = Awaited<ReturnType<typeof listTrainingSessions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrainingSessions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListTrainingSessions<TData = Awaited<ReturnType<typeof listTrainingSessions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listTrainingSessions>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListTrainingSessionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getStartTrainingSessionUrl = () => {
+
+
+
+
+  return `/api/hotel/training-sessions`
+}
+
+export const startTrainingSession = async (startTrainingSessionInput: StartTrainingSessionInput, options?: Parameters<typeof customFetch>[1]): Promise<StartTrainingSessionResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<StartTrainingSessionResult>(getStartTrainingSessionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(startTrainingSessionInput)
+  }
+);}
+
+
+
+
+
+export const getStartTrainingSessionMutationKey = () => ['startTrainingSession'] as const;
+
+export const getStartTrainingSessionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startTrainingSession>>, TError,StartTrainingSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startTrainingSession>>, TError,StartTrainingSessionMutationVariables, TContext> => {
+
+const mutationKey = getStartTrainingSessionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startTrainingSession>>, StartTrainingSessionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  startTrainingSession(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartTrainingSessionMutationResult = NonNullable<Awaited<ReturnType<typeof startTrainingSession>>>
+    export type StartTrainingSessionMutationBody = BodyType<StartTrainingSessionInput>
+    export type StartTrainingSessionMutationError = ErrorType<unknown>
+    export type StartTrainingSessionMutationVariables = {data: BodyType<StartTrainingSessionInput>}
+
+    export const useStartTrainingSession = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startTrainingSession>>, TError,StartTrainingSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof startTrainingSession>>,
+        TError,
+        StartTrainingSessionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStartTrainingSessionMutationOptions(options), queryClient);
+    }
 
 export const getListHotelNotificationsUrl = () => {
 

@@ -15,7 +15,7 @@ export default function GuestHome() {
 }
 
 function Inner({ roomNumber, stayType, checkoutAt, phone, dayRate, nightRate }: { roomNumber: string; stayType: "DAY" | "NIGHT"; checkoutAt: string; phone: string; dayRate: number; nightRate: number }) {
-  const orders = useListHotelOrders({ query: { refetchInterval: 5000, queryKey: getListHotelOrdersQueryKey() } });
+  const orders = useListHotelOrders(undefined, { query: { refetchInterval: 5000, queryKey: getListHotelOrdersQueryKey() } });
   const active = (orders.data ?? []).filter((o) => !["COMPLETED", "CANCELLED"].includes(o.fulfillmentStatus));
   const tiles = [
     stayType === "DAY"

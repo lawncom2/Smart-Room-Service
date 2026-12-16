@@ -34,7 +34,7 @@ export default function GuestOrders() {
 }
 
 function Inner() {
-  const orders = useListHotelOrders({ query: { refetchInterval: 5000, queryKey: getListHotelOrdersQueryKey() } });
+  const orders = useListHotelOrders(undefined, { query: { refetchInterval: 5000, queryKey: getListHotelOrdersQueryKey() } });
   const act = useActOnOrder();
   const invalidate = useInvalidateAll();
   const { toast } = useToast();

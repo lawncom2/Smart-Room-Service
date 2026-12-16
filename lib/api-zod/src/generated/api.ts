@@ -75,7 +75,15 @@ export const GetHotelContextResponse = zod.object({
 }),zod.null()]),
   "demoRoomToken": zod.string(),
   "paymentMode": zod.enum(['DEMO']),
-  "tossConnected": zod.boolean()
+  "tossConnected": zod.boolean(),
+  "activeSession": zod.union([zod.object({
+  "id": zod.int(),
+  "roundNumber": zod.int(),
+  "name": zod.string(),
+  "status": zod.enum(['ACTIVE', 'ENDED']),
+  "startedAt": zod.string(),
+  "endedAt": zod.string().nullable()
+}),zod.null()])
 })
 
 
@@ -216,12 +224,22 @@ export const SaveServiceResponse = zod.object({
 })
 
 
+export const listHotelOrdersQuerySessionIdMin = 0;
+
+
+
+export const ListHotelOrdersQueryParams = zod.object({
+  "sessionId": zod.coerce.number().int().min(listHotelOrdersQuerySessionIdMin).optional()
+})
+
 export const ListHotelOrdersResponseItem = zod.object({
   "id": zod.int(),
   "orderNumber": zod.string(),
   "roomId": zod.int(),
   "roomNumber": zod.string(),
   "stayId": zod.int(),
+  "trainingSessionId": zod.int().nullable(),
+  "trainingSessionLabel": zod.string().nullable(),
   "orderType": zod.string(),
   "totalAmount": zod.int(),
   "approvalStatus": zod.string(),
@@ -299,7 +317,17 @@ export const ActOnOrderResponse = zod.object({
 })
 
 
+export const getHotelDashboardQuerySessionIdMin = 0;
+
+
+
+export const GetHotelDashboardQueryParams = zod.object({
+  "sessionId": zod.coerce.number().int().min(getHotelDashboardQuerySessionIdMin).optional()
+})
+
 export const GetHotelDashboardResponse = zod.object({
+  "sessionId": zod.int().nullable(),
+  "sessionLabel": zod.string(),
   "totalRooms": zod.int(),
   "occupiedRooms": zod.int(),
   "newOrders": zod.int(),
@@ -439,8 +467,18 @@ export const SaveHotelUserResponse = zod.object({
 })
 
 
+export const listHotelAuditQuerySessionIdMin = 0;
+
+
+
+export const ListHotelAuditQueryParams = zod.object({
+  "sessionId": zod.coerce.number().int().min(listHotelAuditQuerySessionIdMin).optional()
+})
+
 export const ListHotelAuditResponseItem = zod.object({
   "id": zod.int(),
+  "trainingSessionId": zod.int().nullable(),
+  "trainingSessionLabel": zod.string().nullable(),
   "actor": zod.string(),
   "action": zod.string(),
   "target": zod.string(),
@@ -450,6 +488,73 @@ export const ListHotelAuditResponseItem = zod.object({
   "createdAt": zod.string()
 })
 export const ListHotelAuditResponse = zod.array(ListHotelAuditResponseItem)
+
+
+export const ListTrainingSessionsResponse = zod.object({
+  "activeSessionId": zod.int().nullable(),
+  "sessions": zod.array(zod.object({
+  "id": zod.int(),
+  "roundNumber": zod.int(),
+  "name": zod.string(),
+  "status": zod.enum(['ACTIVE', 'ENDED']),
+  "startedAt": zod.string(),
+  "endedAt": zod.string().nullable(),
+  "startedByName": zod.string().nullable(),
+  "note": zod.string(),
+  "staysCount": zod.int(),
+  "ordersCount": zod.int(),
+  "completedOrdersCount": zod.int(),
+  "paidAmount": zod.int(),
+  "auditCount": zod.int()
+})),
+  "currentOperational": zod.object({
+  "activeStaysCount": zod.int(),
+  "activeGuestSessionsCount": zod.int(),
+  "pendingUnpaidCount": zod.int(),
+  "pendingPaidCount": zod.int()
+})
+})
+
+
+export const startTrainingSessionBodyNameMax = 80;
+
+export const startTrainingSessionBodyNoteMax = 500;
+
+
+
+export const StartTrainingSessionBody = zod.object({
+  "name": zod.string().max(startTrainingSessionBodyNameMax).optional(),
+  "note": zod.string().max(startTrainingSessionBodyNoteMax).optional(),
+  "pendingOrderPolicy": zod.enum(['CANCEL_ALL', 'COMPLETE_PAID_CANCEL_UNPAID', 'BLOCK_IF_PENDING']),
+  "scenario": zod.enum(['STANDARD', 'CLEAN']).optional(),
+  "confirmCloseActive": zod.boolean()
+})
+
+export const StartTrainingSessionResponse = zod.object({
+  "message": zod.string(),
+  "session": zod.object({
+  "id": zod.int(),
+  "roundNumber": zod.int(),
+  "name": zod.string(),
+  "status": zod.enum(['ACTIVE', 'ENDED']),
+  "startedAt": zod.string(),
+  "endedAt": zod.string().nullable(),
+  "startedByName": zod.string().nullable(),
+  "note": zod.string(),
+  "staysCount": zod.int(),
+  "ordersCount": zod.int(),
+  "completedOrdersCount": zod.int(),
+  "paidAmount": zod.int(),
+  "auditCount": zod.int()
+}),
+  "closedStaysCount": zod.int(),
+  "revokedGuestSessionsCount": zod.int(),
+  "cancelledOrdersCount": zod.int(),
+  "refundedOrdersCount": zod.int(),
+  "completedOrdersCount": zod.int(),
+  "createdStaysCount": zod.int(),
+  "createdOrdersCount": zod.int()
+})
 
 
 export const ListHotelNotificationsResponseItem = zod.object({

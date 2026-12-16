@@ -13,6 +13,10 @@ export interface HotelOrder {
   roomId: number;
   roomNumber: string;
   stayId: number;
+  /** @nullable */
+  trainingSessionId: number | null;
+  /** @nullable */
+  trainingSessionLabel: string | null;
   orderType: string;
   totalAmount: number;
   approvalStatus: string;

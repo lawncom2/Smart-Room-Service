@@ -11,6 +11,7 @@ import {
   getListHotelAuditQueryKey,
   getListServicesQueryKey,
   getListHotelUsersQueryKey,
+  getListTrainingSessionsQueryKey,
 } from "@workspace/api-client-react";
 
 export const TZ = "Asia/Seoul";
@@ -98,6 +99,7 @@ export function useInvalidateAll() {
         getListHotelAuditQueryKey(),
         getListServicesQueryKey(),
         getListHotelUsersQueryKey(),
+        getListTrainingSessionsQueryKey(),
         getGetHotelContextQueryKey(),
       ].map((queryKey) => qc.invalidateQueries({ queryKey })),
     );

@@ -16,8 +16,8 @@ function Body() {
   const ctx = useHotel();
   const user = ctx.data?.user;
   const q = { enabled: !!user, refetchInterval: 5000 };
-  const dash = useGetHotelDashboard({ query: { ...q, queryKey: getGetHotelDashboardQueryKey() } });
-  const orders = useListHotelOrders({ query: { ...q, queryKey: getListHotelOrdersQueryKey() } });
+  const dash = useGetHotelDashboard(undefined, { query: { ...q, queryKey: getGetHotelDashboardQueryKey() } });
+  const orders = useListHotelOrders(undefined, { query: { ...q, queryKey: getListHotelOrdersQueryKey() } });
   const rooms = useListRooms({ query: { ...q, queryKey: getListRoomsQueryKey() } });
   const [sel, setSel] = useState<HotelOrder | null>(null);
   const selected = sel ? (orders.data ?? []).find((o) => o.id === sel.id) ?? sel : null;
@@ -45,7 +45,7 @@ function Body() {
 
   return (
     <>
-      <PageHeader eyebrow="FRONT DESK OVERVIEW" title="프런트 통합관리" desc={`${dt(new Date().toISOString(), { year: "numeric", month: "long", day: "numeric", weekday: "long", hour: undefined, minute: undefined })} · 5초마다 서버 데이터를 다시 조회합니다.`} />
+      <PageHeader eyebrow="FRONT DESK OVERVIEW" title="프런트 통합관리" desc={`${ctx.data?.activeSession ? `${ctx.data.activeSession.name} · ` : ""}${dt(new Date().toISOString(), { year: "numeric", month: "long", day: "numeric", weekday: "long", hour: undefined, minute: undefined })} · 5초마다 서버 데이터를 다시 조회합니다.`} />
       {dash.isError && <div className="mb-6"><ErrorState error={dash.error} onRetry={() => dash.refetch()} /></div>}
       <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">

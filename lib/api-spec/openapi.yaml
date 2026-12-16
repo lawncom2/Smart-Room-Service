@@ -112,9 +112,11 @@ paths:
   /hotel/orders:
     get:
       operationId: listHotelOrders
+      parameters:
+        - { name: sessionId, in: query, required: false, schema: { type: integer, minimum: 0 } }
       responses:
         "200":
-          description: Staff sees all, guest sees current stay only
+          description: Staff sees selected or active training session orders, guest sees current stay only
           content:
             application/json:
               schema:
@@ -152,9 +154,11 @@ paths:
   /hotel/dashboard:
     get:
       operationId: getHotelDashboard
+      parameters:
+        - { name: sessionId, in: query, required: false, schema: { type: integer, minimum: 0 } }
       responses:
         "200":
-          description: Live computed summary
+          description: Live computed summary scoped by training session (0 = all sessions, omitted = active session)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Dashboard" }
@@ -199,6 +203,8 @@ paths:
   /hotel/audit:
     get:
       operationId: listHotelAudit
+      parameters:
+        - { name: sessionId, in: query, required: false, schema: { type: integer, minimum: 0 } }
       responses:
         "200":
           description: Immutable audit records
@@ -207,6 +213,28 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/AuditEntry" }
+  /hotel/training-sessions:
+    get:
+      operationId: listTrainingSessions
+      responses:
+        "200":
+          description: Training session history and current operational summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TrainingSessionsOverview" }
+    post:
+      operationId: startTrainingSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartTrainingSessionInput" }
+      responses:
+        "200":
+          description: New training session started while preserving previous records
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StartTrainingSessionResult" }
   /hotel/notifications:
     get:
       operationId: listHotelNotifications
@@ -294,7 +322,7 @@ components:
         isActive: { type: boolean }
     HotelContext:
       type: object
-      required: [settings, user, guest, demoRoomToken, paymentMode, tossConnected]
+      required: [settings, user, guest, demoRoomToken, paymentMode, tossConnected, activeSession]
       properties:
         settings: { $ref: "#/components/schemas/HotelSettings" }
         user: { anyOf: [{ $ref: "#/components/schemas/StaffUser" }, { type: "null" }] }
@@ -302,6 +330,73 @@ components:
         demoRoomToken: { type: string }
         paymentMode: { type: string, enum: [DEMO] }
         tossConnected: { type: boolean }
+        activeSession: { anyOf: [{ $ref: "#/components/schemas/TrainingSession" }, { type: "null" }] }
+    TrainingSession:
+      type: object
+      required: [id, roundNumber, name, status, startedAt, endedAt]
+      properties:
+        id: { type: integer }
+        roundNumber: { type: integer }
+        name: { type: string }
+        status: { type: string, enum: [ACTIVE, ENDED] }
+        startedAt: { type: string }
+        endedAt: { type: [string, "null"] }
+    TrainingSessionSummary:
+      type: object
+      required: [id, roundNumber, name, status, startedAt, endedAt, startedByName, note, staysCount, ordersCount, completedOrdersCount, paidAmount, auditCount]
+      properties:
+        id: { type: integer }
+        roundNumber: { type: integer }
+        name: { type: string }
+        status: { type: string, enum: [ACTIVE, ENDED] }
+        startedAt: { type: string }
+        endedAt: { type: [string, "null"] }
+        startedByName: { type: [string, "null"] }
+        note: { type: string }
+        staysCount: { type: integer }
+        ordersCount: { type: integer }
+        completedOrdersCount: { type: integer }
+        paidAmount: { type: integer }
+        auditCount: { type: integer }
+    TrainingSessionOperational:
+      type: object
+      required: [activeStaysCount, activeGuestSessionsCount, pendingUnpaidCount, pendingPaidCount]
+      properties:
+        activeStaysCount: { type: integer }
+        activeGuestSessionsCount: { type: integer }
+        pendingUnpaidCount: { type: integer }
+        pendingPaidCount: { type: integer }
+    TrainingSessionsOverview:
+      type: object
+      required: [activeSessionId, sessions, currentOperational]
+      properties:
+        activeSessionId: { type: [integer, "null"] }
+        sessions:
+          type: array
+          items: { $ref: "#/components/schemas/TrainingSessionSummary" }
+        currentOperational: { $ref: "#/components/schemas/TrainingSessionOperational" }
+    StartTrainingSessionInput:
+      type: object
+      required: [pendingOrderPolicy, confirmCloseActive]
+      properties:
+        name: { type: string, maxLength: 80 }
+        note: { type: string, maxLength: 500 }
+        pendingOrderPolicy: { type: string, enum: [CANCEL_ALL, COMPLETE_PAID_CANCEL_UNPAID, BLOCK_IF_PENDING] }
+        scenario: { type: string, enum: [STANDARD, CLEAN] }
+        confirmCloseActive: { type: boolean }
+    StartTrainingSessionResult:
+      type: object
+      required: [message, session, closedStaysCount, revokedGuestSessionsCount, cancelledOrdersCount, refundedOrdersCount, completedOrdersCount, createdStaysCount, createdOrdersCount]
+      properties:
+        message: { type: string }
+        session: { $ref: "#/components/schemas/TrainingSessionSummary" }
+        closedStaysCount: { type: integer }
+        revokedGuestSessionsCount: { type: integer }
+        cancelledOrdersCount: { type: integer }
+        refundedOrdersCount: { type: integer }
+        completedOrdersCount: { type: integer }
+        createdStaysCount: { type: integer }
+        createdOrdersCount: { type: integer }
     GuestStay:
       type: object
       required: [id, roomId, roomNumber, stayType, checkoutAt]
@@ -407,13 +502,15 @@ components:
         subtotal: { type: integer }
     HotelOrder:
       type: object
-      required: [id, orderNumber, roomId, roomNumber, stayId, orderType, totalAmount, approvalStatus, paymentStatus, fulfillmentStatus, memo, createdAt, updatedAt, items, paymentMethod, paymentMode, originalCheckoutAt, requestedCheckoutAt, paymentDeadline, assignedTo]
+      required: [id, orderNumber, roomId, roomNumber, stayId, trainingSessionId, trainingSessionLabel, orderType, totalAmount, approvalStatus, paymentStatus, fulfillmentStatus, memo, createdAt, updatedAt, items, paymentMethod, paymentMode, originalCheckoutAt, requestedCheckoutAt, paymentDeadline, assignedTo]
       properties:
         id: { type: integer }
         orderNumber: { type: string }
         roomId: { type: integer }
         roomNumber: { type: string }
         stayId: { type: integer }
+        trainingSessionId: { type: [integer, "null"] }
+        trainingSessionLabel: { type: [string, "null"] }
         orderType: { type: string }
         totalAmount: { type: integer }
         approvalStatus: { type: string }
@@ -440,8 +537,10 @@ components:
         count: { type: integer }
     Dashboard:
       type: object
-      required: [totalRooms, occupiedRooms, newOrders, pendingApproval, pendingPayment, processing, completed, todayAmount, weekAmount, monthAmount, actualRevenue, approvalRate, averageMinutes, daily, byType, byRoom, byMethod, popular, hourly, cancelledCount, cancelledAmount, refundedCount, refundedAmount]
+      required: [sessionId, sessionLabel, totalRooms, occupiedRooms, newOrders, pendingApproval, pendingPayment, processing, completed, todayAmount, weekAmount, monthAmount, actualRevenue, approvalRate, averageMinutes, daily, byType, byRoom, byMethod, popular, hourly, cancelledCount, cancelledAmount, refundedCount, refundedAmount]
       properties:
+        sessionId: { type: [integer, "null"] }
+        sessionLabel: { type: string }
         totalRooms: { type: integer }
         occupiedRooms: { type: integer }
         newOrders: { type: integer }
@@ -467,9 +566,11 @@ components:
         hourly: { type: array, items: { $ref: "#/components/schemas/MetricPoint" } }
     AuditEntry:
       type: object
-      required: [id, actor, action, target, reason, oldValue, newValue, createdAt]
+      required: [id, trainingSessionId, trainingSessionLabel, actor, action, target, reason, oldValue, newValue, createdAt]
       properties:
         id: { type: integer }
+        trainingSessionId: { type: [integer, "null"] }
+        trainingSessionLabel: { type: [string, "null"] }
         actor: { type: string }
         action: { type: string }
         target: { type: string }

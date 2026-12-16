@@ -9,6 +9,7 @@ import type { GuestStay } from './guestStay';
 import type { HotelContextPaymentMode } from './hotelContextPaymentMode';
 import type { HotelSettings } from './hotelSettings';
 import type { StaffUser } from './staffUser';
+import type { TrainingSession } from './trainingSession';
 
 export interface HotelContext {
   settings: HotelSettings;
@@ -17,4 +18,5 @@ export interface HotelContext {
   demoRoomToken: string;
   paymentMode: HotelContextPaymentMode;
   tossConnected: boolean;
+  activeSession: TrainingSession | null;
 }

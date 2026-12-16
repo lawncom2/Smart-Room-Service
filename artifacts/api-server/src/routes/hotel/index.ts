@@ -3,12 +3,13 @@ import { pool } from "@workspace/db";
 import {
   GetHotelContextResponse, LoginStaffBody, LoginStaffResponse, LogoutHotelResponse, EnterGuestRoomBody, EnterGuestRoomResponse,
 } from "@workspace/api-zod";
-import { protect, identity, ensure, passwordMatches, session, hash, HotelError, audit, transaction } from "../../lib/hotel/core";
+import { protect, identity, ensure, passwordMatches, session, hash, HotelError, audit, transaction, activeTrainingSession } from "../../lib/hotel/core";
 import { settings } from "../../lib/hotel/queries";
 import { refreshExpiredDemoStay } from "../../lib/hotel/seed";
 import orders from "./orders";
 import management from "./management";
 import statistics from "./statistics";
+import trainingSessions from "./training-sessions";
 
 const router:IRouter=Router();
 router.use(protect);
@@ -19,8 +20,12 @@ router.use((_req,res,next)=>{
 });
 router.get("/context",async(req,res):Promise<void>=>{
   const who=await identity(req);
-  const demo=(await pool.query("SELECT qr_token FROM rooms WHERE hotel_id=1 AND room_number='305' AND is_active")).rows[0];
-  res.json(GetHotelContextResponse.parse({...who,settings:await settings(),demoRoomToken:demo?.qr_token??"",paymentMode:"DEMO",tossConnected:false}));
+  const [demoRes,activeSession]=await Promise.all([
+    pool.query("SELECT qr_token FROM rooms WHERE hotel_id=1 AND room_number='305' AND is_active"),
+    activeTrainingSession(),
+  ]);
+  const demo=demoRes.rows[0];
+  res.json(GetHotelContextResponse.parse({...who,settings:await settings(),demoRoomToken:demo?.qr_token??"",paymentMode:"DEMO",tossConnected:false,activeSession}));
 });
 router.post("/login",async(req,res):Promise<void>=>{
   const input=LoginStaffBody.parse(req.body);
@@ -63,6 +68,7 @@ router.post("/guest",async(req,res):Promise<void>=>{
 router.use(orders);
 router.use(management);
 router.use(statistics);
+router.use(trainingSessions);
 const errorHandler:ErrorRequestHandler=(err,req,res,_next)=>{
   if(err instanceof HotelError) {res.status(err.status).json({error:err.message});return;}
   if(err?.name==="ZodError") {res.status(400).json({error:"입력 내용을 확인해 주세요.",details:err.issues?.map((i:{path:unknown[];message:string})=>`${i.path.join(".")}: ${i.message}`)});return;}

@@ -9,7 +9,7 @@ import {
 } from "@workspace/api-client-react";
 import {
   LayoutDashboard, ClipboardList, BedDouble, UtensilsCrossed, QrCode, BarChart3, Settings, Users, ScrollText,
-  Bell, BellRing, Volume2, VolumeX, LogOut, Menu, X, WifiOff, CheckCheck, ShieldAlert,
+  Bell, BellRing, Volume2, VolumeX, LogOut, Menu, X, WifiOff, CheckCheck, ShieldAlert, Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -184,7 +184,13 @@ export function StaffShell({ children, adminOnly }: { children: ReactNode; admin
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur md:px-8">
           <button className="rounded-md p-2 lg:hidden" onClick={() => setOpen(true)} aria-label="메뉴 열기" data-testid="button-open-nav"><Menu className="h-5 w-5" /></button>
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {ctx.data?.activeSession && (
+              <span className="flex items-center gap-1.5 rounded-full border border-[#C9A66B]/50 bg-[#C9A66B]/10 px-3 py-1.5 font-semibold text-[#142B45]" data-testid="badge-active-session">
+                <Layers className="h-3.5 w-3.5 text-[#8a6a35]" />
+                {ctx.data.activeSession.name}
+              </span>
+            )}
             {notif.isError ? (
               <button onClick={() => notif.refetch()} className="flex items-center gap-1.5 rounded-full border border-[#DC2626]/30 bg-[#DC2626]/5 px-3 py-1.5 font-medium text-[#b91c1c]" data-testid="status-polling-error">
                 <WifiOff className="h-3.5 w-3.5" />갱신 실패 · 재시도 중 (눌러서 즉시 재시도)

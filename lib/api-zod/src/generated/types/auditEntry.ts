@@ -8,6 +8,10 @@
 
 export interface AuditEntry {
   id: number;
+  /** @nullable */
+  trainingSessionId: number | null;
+  /** @nullable */
+  trainingSessionLabel: string | null;
   actor: string;
   action: string;
   target: string;

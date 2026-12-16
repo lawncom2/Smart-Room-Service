@@ -70,19 +70,49 @@ export async function transaction<T>(fn: (c: PoolClient) => Promise<T>): Promise
   catch(e) { await c.query("ROLLBACK"); throw e; }
   finally { c.release(); }
 }
-export async function audit(c: Pick<PoolClient,"query">, actor: string, userId: number|null, action: string, target: string, oldValue: unknown, newValue: unknown, reason = "") {
-  await c.query(`INSERT INTO audit_logs(hotel_id,user_id,actor,action,target,old_value,new_value,reason) VALUES(1,$1,$2,$3,$4,$5,$6,$7)`,
-    [userId,actor,action,target,JSON.stringify(oldValue),JSON.stringify(newValue),reason]);
+export async function activeTrainingSession(c: Pick<PoolClient, "query"> = pool) {
+  const { rows } = await c.query(
+    `SELECT id, round_number "roundNumber", name, status, started_at "startedAt", ended_at "endedAt"
+     FROM training_sessions WHERE hotel_id=1 AND status='ACTIVE' LIMIT 1`,
+  );
+  const r = rows[0];
+  return r
+    ? {
+        id: r.id as number,
+        roundNumber: r.roundNumber as number,
+        name: r.name as string,
+        status: r.status as "ACTIVE" | "ENDED",
+        startedAt: (r.startedAt as Date).toISOString(),
+        endedAt: r.endedAt ? (r.endedAt as Date).toISOString() : null,
+      }
+    : null;
+}
+export async function audit(
+  c: Pick<PoolClient, "query">,
+  actor: string,
+  userId: number | null,
+  action: string,
+  target: string,
+  oldValue: unknown,
+  newValue: unknown,
+  reason = "",
+  trainingSessionId?: number | null,
+) {
+  await c.query(
+    `INSERT INTO audit_logs(hotel_id,training_session_id,user_id,actor,action,target,old_value,new_value,reason)
+     VALUES(1,COALESCE($8,(SELECT id FROM training_sessions WHERE hotel_id=1 AND status='ACTIVE' LIMIT 1)),$1,$2,$3,$4,$5,$6,$7)`,
+    [userId, actor, action, target, JSON.stringify(oldValue), JSON.stringify(newValue), reason, trainingSessionId ?? null],
+  );
 }
 export async function expireHolds() {
   await transaction(async c => {
     const { rows } = await c.query(`UPDATE orders SET approval_status='EXPIRED', fulfillment_status='CANCELLED',
       payment_status='CANCELLED',updated_at=now() WHERE approval_status='APPROVED'
-      AND payment_status NOT IN ('PAID','NOT_REQUIRED') AND payment_deadline<now() RETURNING id`);
+      AND payment_status NOT IN ('PAID','NOT_REQUIRED') AND payment_deadline<now() RETURNING id, training_session_id`);
     for (const o of rows) {
       await c.query(`UPDATE extension_requests SET status='EXPIRED',hold_expires_at=NULL WHERE order_id=$1`,[o.id]);
       await c.query(`UPDATE payments SET payment_status='CANCELLED' WHERE order_id=$1`,[o.id]);
-      await audit(c,"시스템",null,"연장 결제기한 만료",`주문 ${o.id}`,{approvalStatus:"APPROVED"},{approvalStatus:"EXPIRED"},"15분 결제기한 만료");
+      await audit(c,"시스템",null,"연장 결제기한 만료",`주문 ${o.id}`,{approvalStatus:"APPROVED"},{approvalStatus:"EXPIRED"},"15분 결제기한 만료",o.training_session_id);
     }
   });
 }

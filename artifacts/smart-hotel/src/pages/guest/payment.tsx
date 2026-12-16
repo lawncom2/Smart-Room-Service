@@ -21,7 +21,7 @@ export default function GuestPayment() {
 function Inner({ s, tossConnected }: { s: HotelSettings; tossConnected: boolean }) {
   const { orderId } = useParams<{ orderId: string }>();
   const id = Number(orderId);
-  const orders = useListHotelOrders({ query: { refetchInterval: 5000, queryKey: getListHotelOrdersQueryKey() } });
+  const orders = useListHotelOrders(undefined, { query: { refetchInterval: 5000, queryKey: getListHotelOrdersQueryKey() } });
   const act = useActOnOrder();
   const invalidate = useInvalidateAll();
   const [, navigate] = useLocation();
