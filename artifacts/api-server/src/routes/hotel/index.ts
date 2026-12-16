@@ -39,12 +39,13 @@ router.post("/logout",async(req,res):Promise<void>=>{
 });
 router.post("/guest",async(req,res):Promise<void>=>{
   const input=EnterGuestRoomBody.parse(req.body);
+  const code=input.code.trim().toUpperCase();
   await transaction(async c=>{
     const r=(await c.query(`SELECT r.id, r.room_number FROM rooms r WHERE r.qr_token=$1 AND r.is_active AND r.hotel_id=1 FOR UPDATE`,[input.roomToken])).rows[0];
     ensure(r,"유효한 객실 QR과 이용 코드인지 확인해 주세요.",401);
     let stay=(await c.query(`SELECT s.* FROM stays s WHERE s.room_id=$1 AND s.status='ACTIVE' AND s.expected_checkout_at>now()
-      AND s.access_code=$2 FOR UPDATE`,[r.id,input.code])).rows[0];
-    if(!stay && r.room_number==="305" && input.code==="3050") {
+      AND UPPER(s.access_code)=$2 FOR UPDATE`,[r.id,code])).rows[0];
+    if(!stay && r.room_number==="305" && code==="3050") {
       const aged=(await c.query(`SELECT s.id FROM stays s WHERE s.room_id=$1 AND s.status='ACTIVE' AND s.expected_checkout_at<=now()
         AND s.access_code='3050' FOR UPDATE`,[r.id])).rows[0];
       if(aged) stay=await refreshExpiredDemoStay(c,r.id,r.room_number);

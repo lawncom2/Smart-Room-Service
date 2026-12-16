@@ -23,7 +23,7 @@ export default function GuestEntry() {
     e.preventDefault();
     setErr(null);
     try {
-      await enter.mutateAsync({ data: { roomToken, code: code.trim() } });
+      await enter.mutateAsync({ data: { roomToken, code: code.trim().toUpperCase() } });
       qc.clear();
       navigate("/guest");
     } catch (e2) { setErr(errMsg(e2)); }
@@ -50,7 +50,7 @@ export default function GuestEntry() {
         <form onSubmit={submit} className="mt-6 space-y-4">
           <div className="relative">
             <KeyRound className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#8a6a35]" />
-            <Input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="이용 코드" className="h-16 pl-12 font-mono text-2xl tracking-[0.4em]" minLength={4} maxLength={40} required data-testid="input-stay-code" />
+            <Input inputMode="text" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="영문·숫자 이용 코드" className="h-16 pl-12 font-mono text-xl uppercase tracking-[0.25em]" minLength={4} maxLength={40} required data-testid="input-stay-code" />
           </div>
           {err && <div className="rounded-xl bg-[#DC2626]/8 px-4 py-3 text-sm text-[#b91c1c]" data-testid="text-entry-error">{err}</div>}
           <Button type="submit" className="h-14 w-full text-base" disabled={enter.isPending || code.trim().length < 4} data-testid="button-enter-room">
