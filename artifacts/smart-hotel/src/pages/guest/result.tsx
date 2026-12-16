@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { GuestShell } from "@/components/guest-shell";
 import { DemoTag, ErrorState } from "@/components/hotel-ui";
 import { OrderStatusTrio } from "@/components/order-detail";
+import { canPay } from "@/pages/guest/orders";
 import { useTitle, won, METHOD, PAYMENT } from "@/lib/hotel";
 
 export default function GuestPaymentResult() {
@@ -39,7 +40,7 @@ function Inner() {
         {ok && <p className="mt-3 text-sm">프런트에서 처리 후 완료됩니다. {o.orderType.includes("EXTENSION") && "연장은 처리 완료 시 퇴실 예정시간에 반영됩니다."}</p>}
       </div>
       <div className="mt-5 grid gap-2">
-        {fail && <Link href={`/guest/payment/${o.id}`} className="flex h-14 items-center justify-center rounded-xl bg-[#C9A66B] font-bold text-[#142B45]" data-testid="link-retry-payment">결제 다시 시도</Link>}
+        {fail && canPay(o) && <Link href={`/guest/payment/${o.id}`} className="flex h-14 items-center justify-center rounded-xl bg-[#C9A66B] font-bold text-[#142B45]" data-testid="link-retry-payment">결제 다시 시도</Link>}
         <Link href="/guest/orders" className="flex h-14 items-center justify-center gap-1.5 rounded-xl bg-[#142B45] font-semibold text-[#F8F6F0]" data-testid="link-my-orders"><ReceiptText className="h-4 w-4" />신청 내역으로</Link>
       </div>
     </div>

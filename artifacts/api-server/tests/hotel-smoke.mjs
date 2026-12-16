@@ -6,14 +6,20 @@ const base="http://localhost:80/api/hotel";
 let checks=0;
 function client() {
   let cookie="";
-  return async(path,body,expected=200)=>{
+  const raw=async(path,body)=>{
     const res=await fetch(base+path,{method:body===undefined?"GET":"POST",headers:{"content-type":"application/json",...(cookie?{cookie}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
     const set=res.headers.get("set-cookie");
     if(set)cookie=set.split(";")[0];
     const result=await res.json();
-    assert.equal(res.status,expected,`${path}: ${JSON.stringify(result)}`);checks++;
+    return {status:res.status,body:result};
+  };
+  const fn=async(path,body,expected=200)=>{
+    const {status,body:result}=await raw(path,body);
+    assert.equal(status,expected,`${path}: ${JSON.stringify(result)}`);checks++;
     return result;
   };
+  fn.raw=raw;
+  return fn;
 }
 const admin=client(),front=client(),a=client(),b=client(),anonymous=client();
 const db=new pg.Pool({connectionString:process.env.DATABASE_URL});
@@ -70,7 +76,11 @@ try {
   const ext=await a("/orders",{orderType:"NIGHT_EXTENSION",hours:1,idempotencyKey:randomUUID()});
   await a(`/orders/${ext.id}/action`,{action:"pay",method:"BANK"},409);
   await a("/orders",{orderType:"NIGHT_EXTENSION",hours:1,idempotencyKey:randomUUID()},409);
-  await front(`/orders/${ext.id}/action`,{action:"approve"});
+  const approveRace=await Promise.all([
+    front.raw(`/orders/${ext.id}/action`,{action:"approve"}),
+    admin.raw(`/orders/${ext.id}/action`,{action:"approve"}),
+  ]);
+  assert.deepEqual(approveRace.map(r=>r.status).sort(),[200,409],`concurrent approve: ${JSON.stringify(approveRace)}`);checks++;
   await front(`/orders/${ext.id}/action`,{action:"approve"},409);
   await a(`/orders/${ext.id}/action`,{action:"pay",method:"BANK"});
   await a(`/orders/${ext.id}/action`,{action:"simulate_success"},403);
@@ -80,7 +90,11 @@ try {
   await front(`/orders/${ext.id}/action`,{action:"confirm_bank"},409);
   assert.equal((await a("/context")).guest.checkoutAt,before);checks++;
   await front(`/orders/${ext.id}/action`,{action:"process"});
-  await front(`/orders/${ext.id}/action`,{action:"complete"});
+  const completeRace=await Promise.all([
+    front.raw(`/orders/${ext.id}/action`,{action:"complete"}),
+    admin.raw(`/orders/${ext.id}/action`,{action:"complete"}),
+  ]);
+  assert.deepEqual(completeRace.map(r=>r.status).sort(),[200,409],`concurrent complete: ${JSON.stringify(completeRace)}`);checks++;
   assert.equal(new Date((await a("/context")).guest.checkoutAt)-new Date(before),3600000);checks++;
   const reject=await a("/orders",{orderType:"NIGHT_EXTENSION",hours:1,idempotencyKey:randomUUID()});
   await front(`/orders/${reject.id}/action`,{action:"reject"},400);
@@ -90,12 +104,17 @@ try {
   await front(`/orders/${expiry.id}/action`,{action:"approve"});
   await db.query("UPDATE orders SET payment_deadline=now()-interval '1 minute' WHERE id=$1",[expiry.id]);
   const expired=(await a("/orders")).find(o=>o.id===expiry.id);
-  assert.equal(expired.approvalStatus,"EXPIRED");assert.equal(expired.fulfillmentStatus,"CANCELLED");checks+=2;
+  const expiredStaff=(await front("/orders")).find(o=>o.id===expiry.id);
+  assert.equal(expired.approvalStatus,"EXPIRED");assert.equal(expired.fulfillmentStatus,"CANCELLED");
+  assert.equal(expiredStaff.approvalStatus,"EXPIRED");assert.equal(expiredStaff.fulfillmentStatus,"CANCELLED");checks+=4;
   await a(`/orders/${expiry.id}/action`,{action:"pay",method:"CARD"},409);
   const afterExpiry=await a("/orders",{orderType:"NIGHT_EXTENSION",hours:1,idempotencyKey:randomUUID()});
   await a(`/orders/${afterExpiry.id}/action`,{action:"cancel"});
+  const pendingConflict=await a("/orders",{orderType:"NIGHT_EXTENSION",hours:2,idempotencyKey:randomUUID()});
   const conflictAt=new Date(new Date((await a("/context")).guest.checkoutAt).getTime()+90*60000).toISOString();
   await admin("/rooms",{action:"save",id:roomId,nextReservationAt:conflictAt});
+  await front(`/orders/${pendingConflict.id}/action`,{action:"approve"},409);
+  await front(`/orders/${pendingConflict.id}/action`,{action:"reject",reason:"다음 예약 및 청소시간 충돌"});
   await front("/rooms",{action:"save",id:roomId,cleaningMinutes:120},409);
   await a("/orders",{orderType:"NIGHT_EXTENSION",hours:2,idempotencyKey:randomUUID()},409);
   const dashboard=await front("/dashboard");

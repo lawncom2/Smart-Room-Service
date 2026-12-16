@@ -62,6 +62,7 @@ export function OrderDetailDialog({ order, isAdmin, onClose }: { order: HotelOrd
       onClose();
     } catch (e) {
       setErr(errMsg(e));
+      await invalidate();
     } finally { setBusy(null); }
   };
 
@@ -102,13 +103,13 @@ export function OrderDetailDialog({ order, isAdmin, onClose }: { order: HotelOrd
             <div className="mt-1 text-xs text-muted-foreground">고객의 "입금했어요" 표시만으로는 결제 완료되지 않습니다. 내역 확인 후 입금 확인을 눌러 주세요.</div>
           </div>
         )}
+        {err && <div className="rounded-lg bg-[#DC2626]/8 px-3 py-2 text-sm text-[#b91c1c]" data-testid="text-action-error">{err}</div>}
         {actions.length > 0 ? (
           <div className="space-y-3">
             <div>
               <Label htmlFor="reason">처리 사유 (거절·취소·환불 시 필수, 이력에 기록)</Label>
               <Textarea id="reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 다음 예약 15:00 입실로 연장 불가" className="mt-1.5" data-testid="input-action-reason" />
             </div>
-            {err && <div className="rounded-lg bg-[#DC2626]/8 px-3 py-2 text-sm text-[#b91c1c]" data-testid="text-action-error">{err}</div>}
             <div className="flex flex-wrap gap-2">
               {actions.map(({ a, icon: Icon, variant, needsReason }) => (
                 <Button key={a} variant={variant} className="h-12 min-w-28" disabled={!!busy} onClick={() => run(a, needsReason)} data-testid={`button-action-${a}`}>

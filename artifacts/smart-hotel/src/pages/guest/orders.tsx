@@ -16,6 +16,7 @@ export function canPay(o: HotelOrder) {
 }
 
 function guestHint(o: HotelOrder): string {
+  if (o.approvalStatus === "EXPIRED") return "결제 기한이 만료되어 연장 신청이 자동 취소되었습니다. 필요하면 다시 신청해 주세요.";
   if (o.fulfillmentStatus === "CANCELLED") return "취소된 신청입니다.";
   if (o.approvalStatus === "REJECTED") return "프런트에서 신청을 거절했습니다. 자세한 사항은 프런트로 문의해 주세요.";
   if (o.approvalStatus === "PENDING") return "프런트에서 예약·청소 상황을 확인하고 있습니다.";
